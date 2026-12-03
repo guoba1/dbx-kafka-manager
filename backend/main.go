@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	pluginID      = "com.ycfm.dbx.kafka-manager"
-	pluginVersion = "0.6.3"
+	pluginID      = "com.guoba.kafka-manager"
+	pluginVersion = "0.6.4"
 )
 
 type plugin struct {

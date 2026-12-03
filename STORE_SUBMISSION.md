@@ -18,7 +18,7 @@
 | `tools/make-store-candidate.py` | 从 `.artifact.json` 生成候选文件，sha256 与 size 直接取自产物，不会写错 |
 | `release-candidates.json` | 生成物：附在 GitHub Release 上 |
 | `store-pr/publishers/ycfm.json` | 生成物：提交到 dbx-store 的发布者记录 |
-| `store-pr/candidates/com.ycfm.dbx.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
+| `store-pr/candidates/com.guoba.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
 | `.github/workflows/plugin-release.yml` | 已有：调用官方 reusable workflow，Release 时自动构建并上传 `.dbxp` + `.artifact.json` |
 
 ## 流程（官方要求：PR 到 `t8y2/dbx-store:main`，不是 Issue）
@@ -39,7 +39,7 @@ git push -u origin main
 然后在 GitHub 上创建 Tag **`v0.6.1`** 并发布 Release。`.github/workflows/plugin-release.yml` 会自动：
 
 - 用 `dbx-plugin package .` 构建**未签名**候选包
-- 上传 `com.ycfm.dbx.kafka-manager-0.6.1-windows-x64.dbxp` 与对应 `.artifact.json`
+- 上传 `com.guoba.kafka-manager-0.6.1-windows-x64.dbxp` 与对应 `.artifact.json`
 - 生成 `release-candidates.json`
 
 ### 2. 用真实产物的哈希刷新候选文件
@@ -50,7 +50,7 @@ CI 构建的包与本地构建的字节不同，**sha256 必须来自 Release �
 # 从 Release 下载 artifact 后
 python tools/make-store-candidate.py \
   --repo <你的账号>/dbx-kafka-manager \
-  --artifact ./com.ycfm.dbx.kafka-manager-0.6.1-windows-x64.artifact.json
+  --artifact ./com.guoba.kafka-manager-0.6.1-windows-x64.artifact.json
 ```
 
 ### 3. 向 dbx-store 提 PR
@@ -58,7 +58,7 @@ python tools/make-store-candidate.py \
 1. Fork `https://github.com/t8y2/dbx-store`
 2. 把两个文件放进去（首次上架两个都要）：
    - `publishers/ycfm.json`
-   - `candidates/com.ycfm.dbx.kafka-manager.json`
+   - `candidates/com.guoba.kafka-manager.json`
 3. 向 `main` 开 **一个** PR，标题与正文参考下方模板
 
 PR 里**不能**包含：`.dbxp` 二进制、插件源码副本、任何私钥/Token、未签名的下载地址、自己写的 `verified: true`。
@@ -72,7 +72,7 @@ PR 里**不能**包含：`.dbxp` 二进制、插件源码副本、任何私钥/T
 ## PR 正文模板
 
 ```markdown
-## New plugin: Kafka Manager (`com.ycfm.dbx.kafka-manager`)
+## New plugin: Kafka Manager (`com.guoba.kafka-manager`)
 
 A Kafka console for DBX: topic tree, message viewer with JSON highlighting, consumer-group lag scoped to a topic, and pinning favourites.
 

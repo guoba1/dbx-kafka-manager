@@ -119,8 +119,8 @@ dbx-kafka-manager/
 npx @dbx-app/plugin-cli package .
 
 # 产物
-dist/com.ycfm.dbx.kafka-manager-<version>-windows-x64.dbxp
-dist/com.ycfm.dbx.kafka-manager-<version>-windows-x64.artifact.json
+dist/com.guoba.kafka-manager-<version>-windows-x64.dbxp
+dist/com.guoba.kafka-manager-<version>-windows-x64.artifact.json
 ```
 
 完整的发版与上架流程见 **[docs/RELEASE.md](docs/RELEASE.md)**（含版本号规则、CI 矩阵、商店 PR 步骤）。

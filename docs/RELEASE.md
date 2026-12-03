@@ -28,7 +28,7 @@ pluginVersion = "0.6.4"
 
 ```bash
 npx @dbx-app/plugin-cli package .
-# dist/com.ycfm.dbx.kafka-manager-<ver>-windows-x64.dbxp (+ .artifact.json)
+# dist/com.guoba.kafka-manager-<ver>-windows-x64.dbxp (+ .artifact.json)
 ```
 
 装到本地 DBX，至少确认：能连上集群、能翻页、收藏/列宽等交互正常。
@@ -90,7 +90,7 @@ curl -s -H "Authorization: token $TOKEN" \
 # 下载 Release 里的 release-candidates.json 后
 python tools/make-store-candidate.py \
   --repo guoba1/dbx-kafka-manager \
-  --artifact dist/com.ycfm.dbx.kafka-manager-0.6.4-windows-x64.artifact.json
+  --artifact dist/com.guoba.kafka-manager-0.6.4-windows-x64.artifact.json
 ```
 
 或在多平台时直接按 `release-candidates.json` 里的 sha256/size 生成（见 `store-pr/` 里现有文件的结构）。
@@ -98,7 +98,7 @@ python tools/make-store-candidate.py \
 产物：
 
 - `store-pr/publishers/ycfm.json`（**仅首次上架需要**）
-- `store-pr/candidates/com.ycfm.dbx.kafka-manager.json`
+- `store-pr/candidates/com.guoba.kafka-manager.json`
 
 本地校验：
 
@@ -118,7 +118,7 @@ cd /tmp/dbx-store && node scripts/validate.mjs
 ```bash
 cd /tmp/dbx-store
 git checkout add-kafka-manager        # 或新建分支
-cp <repo>/store-pr/candidates/com.ycfm.dbx.kafka-manager.json candidates/
+cp <repo>/store-pr/candidates/com.guoba.kafka-manager.json candidates/
 git commit -am "Update Kafka Manager to 0.6.4" && git push
 ```
 

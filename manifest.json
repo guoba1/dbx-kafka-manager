@@ -1,9 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
   "manifest_version": 1,
-  "id": "com.ycfm.dbx.kafka-manager",
+  "id": "com.guoba.kafka-manager",
   "name": "Kafka Manager",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "publisher": "ycfm",
   "description": "A Kafka console for DBX with a cluster tree, topic browser, message viewer and consumer group lag, styled after the desktop Kafka Manager.",
   "icon": "assets/plugin.svg",
@@ -29,7 +29,7 @@
   "contributions": [
     {
       "type": "connection-provider",
-      "id": "com.ycfm.dbx.kafka-manager.connection",
+      "id": "com.guoba.kafka-manager.connection",
       "label": "Kafka (Kafka Manager)",
       "icon": "assets/connection.svg",
       "database_type": "kafka-manager",
@@ -140,7 +140,7 @@
           "default": 10
         }
       ],
-      "workbench": "com.ycfm.dbx.kafka-manager.workbench",
+      "workbench": "com.guoba.kafka-manager.workbench",
       "capabilities": [
         "test",
         "connect",
@@ -149,7 +149,7 @@
     },
     {
       "type": "workbench",
-      "id": "com.ycfm.dbx.kafka-manager.workbench",
+      "id": "com.guoba.kafka-manager.workbench",
       "label": "Kafka Manager",
       "description": "Cluster tree, topics, messages and consumer groups.",
       "icon": "assets/plugin.svg"
@@ -160,7 +160,7 @@
       "name": "Kafka Manager",
       "description": "面向 DBX 的 Kafka 控制台：集群树、主题浏览、消息查看与消费组 Lag，界面沿用桌面版 Kafka Manager 的风格。",
       "contributions": {
-        "com.ycfm.dbx.kafka-manager.connection": {
+        "com.guoba.kafka-manager.connection": {
           "label": "Kafka（Kafka Manager）",
           "description": "浏览 Kafka 集群的主题、分区、消息与消费组。",
           "fields": {
@@ -201,7 +201,7 @@
             }
           }
         },
-        "com.ycfm.dbx.kafka-manager.workbench": {
+        "com.guoba.kafka-manager.workbench": {
           "label": "Kafka Manager",
           "description": "集群树、主题、消息与消费组。"
         }
