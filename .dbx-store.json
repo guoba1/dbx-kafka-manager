@@ -1,0 +1,27 @@
+{
+  "name": "Kafka Manager",
+  "description": "A Kafka console for DBX: browse topics, read messages with JSON highlighting, follow consumer group lag, and pin favourites. Ships as a small Go sidecar instead of a JVM tool.",
+  "icon": "assets/plugin.svg",
+  "tags": [
+    "kafka",
+    "message-queue",
+    "streaming",
+    "devtools"
+  ],
+  "permissions": [
+    "host.workbench",
+    "host.events",
+    "host.storage",
+    "host.connections:read"
+  ],
+  "source": "https://github.com/OWNER/dbx-kafka-manager",
+  "homepage": "https://github.com/OWNER/dbx-kafka-manager",
+  "license": "MIT",
+  "releaseNotes": "First public release: topic tree, message viewer with per-column resizing, consumer group lag scoped to a topic, favourites, and paged fetching for large result sets.",
+  "localizations": {
+    "zh-CN": {
+      "name": "Kafka Manager",
+      "description": "面向 DBX 的 Kafka 控制台：主题浏览、消息查看（JSON 高亮）、消费组 Lag、主题收藏。用 Go 侧车实现，不依赖 JVM。"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+/dist/
+/.dbx-dev/
+.dbx-repository-signing-key.env
+.DS_Store
+*.log
+
+# 商店提交材料（本地生成，不进源码仓库）
+/store-pr/
+/release-candidates.json

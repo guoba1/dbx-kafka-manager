@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN" data-appearance="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kafka Manager</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="workarea">
+        <aside class="sidebar">
+          <div class="side-top">
+            <button class="side-tab" id="btn-favorites" title="展开/收起收藏">
+              <span id="fav-label">收藏</span>
+              <span class="count-pill" id="fav-count">0</span>
+              <span class="fav-caret" id="fav-caret">▾</span>
+            </button>
+          </div>
+          <div class="fav-list" id="fav-list"></div>
+          <div class="tree-search" id="tree-search-row">
+            <input id="tree-search" type="search" placeholder="搜索主题…" autocomplete="off" />
+            <button class="icon-btn" id="btn-reload" title="重新加载主题">⟳</button>
+          </div>
+          <div class="tree" id="tree"></div>
+        </aside>
+
+        <div class="splitter-v" id="splitter-v" title="拖动调整宽度"></div>
+
+        <main class="content">
+          <div class="content-head">
+            <div class="titles">
+              <h1 id="view-title">主题</h1>
+              <div class="sub" id="view-sub">选择一个集群开始</div>
+            </div>
+            <div class="spacer"></div>
+            <div class="actions" id="view-actions"></div>
+          </div>
+          <div class="loading-bar" id="loading"></div>
+          <div id="view-root"></div>
+        </main>
+      </div>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div id="modal-root"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

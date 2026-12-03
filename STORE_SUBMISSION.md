@@ -1,0 +1,95 @@
+# 上架到 DBX 官方商店（t8y2/dbx-store）
+
+已经准备好的材料：
+
+| 文件 | 用途 |
+| --- | --- |
+| `LICENSE` | MIT，商店审核会看 |
+| `.dbx-store.json` | 商店展示信息（名称/描述/标签/权限/图标），首次上架用 |
+| `tools/make-store-candidate.py` | 从 `.artifact.json` 生成候选文件，sha256 与 size 直接取自产物，不会写错 |
+| `release-candidates.json` | 生成物：附在 GitHub Release 上 |
+| `store-pr/publishers/ycfm.json` | 生成物：提交到 dbx-store 的发布者记录 |
+| `store-pr/candidates/com.ycfm.dbx.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
+| `.github/workflows/plugin-release.yml` | 已有：调用官方 reusable workflow，Release 时自动构建并上传 `.dbxp` + `.artifact.json` |
+
+## 流程（官方要求：PR 到 `t8y2/dbx-store:main`，不是 Issue）
+
+### 1. 建源码仓库并发布候选 Release
+
+```bash
+cd dbx-kafka-manager
+git init -b main
+git add .
+git commit -m "feat: Kafka Manager plugin for DBX"
+git remote add origin git@github.com:<你的账号>/dbx-kafka-manager.git
+git push -u origin main
+```
+
+> 仓库必须是 **public**（审核要读源码）。`dist/` 已在 `.gitignore` 里，不要提交 `.dbxp`。
+
+然后在 GitHub 上创建 Tag **`v0.6.1`** 并发布 Release。`.github/workflows/plugin-release.yml` 会自动：
+
+- 用 `dbx-plugin package .` 构建**未签名**候选包
+- 上传 `com.ycfm.dbx.kafka-manager-0.6.1-windows-x64.dbxp` 与对应 `.artifact.json`
+- 生成 `release-candidates.json`
+
+### 2. 用真实产物的哈希刷新候选文件
+
+CI 构建的包与本地构建的字节不同，**sha256 必须来自 Release 上的 `.artifact.json`**：
+
+```bash
+# 从 Release 下载 artifact 后
+python tools/make-store-candidate.py \
+  --repo <你的账号>/dbx-kafka-manager \
+  --artifact ./com.ycfm.dbx.kafka-manager-0.6.1-windows-x64.artifact.json
+```
+
+### 3. 向 dbx-store 提 PR
+
+1. Fork `https://github.com/t8y2/dbx-store`
+2. 把两个文件放进去（首次上架两个都要）：
+   - `publishers/ycfm.json`
+   - `candidates/com.ycfm.dbx.kafka-manager.json`
+3. 向 `main` 开 **一个** PR，标题与正文参考下方模板
+
+PR 里**不能**包含：`.dbxp` 二进制、插件源码副本、任何私钥/Token、未签名的下载地址、自己写的 `verified: true`。
+
+### 4. 等待审核与签名
+
+维护者会核对源码 Tag、manifest、权限、sidecar 行为、候选包 sha256/size，然后用受保护的签名工作流追加 Ed25519 签名，回写 `plugins/.json` 与 `catalog/index.json`，合并后插件才出现在商店里。签名私钥只在官方 CI 里，作者不需要（也不要）自己跑 `keygen`。
+
+---
+
+## PR 正文模板
+
+```markdown
+## New plugin: Kafka Manager (`com.ycfm.dbx.kafka-manager`)
+
+A Kafka console for DBX: topic tree, message viewer with JSON highlighting, consumer-group lag scoped to a topic, and pinning favourites.
+
+- Source tag: https://github.com/<owner>/dbx-kafka-manager/tree/v0.6.1
+- Release: https://github.com/<owner>/dbx-kafka-manager/releases/tag/v0.6.1
+- License: MIT
+- Targets: `windows-x64` (Go sidecar, cross-compiled with `dbx-plugin package .`)
+
+### Permissions
+
+| Permission | Why |
+| --- | --- |
+| `host.workbench` | Renders the Kafka console as a workbench tab |
+| `host.events` | Registers the connection provider lifecycle (connect/disconnect/test) |
+| `host.storage` | Remembers column widths, sidebar width and favourites |
+| `host.connections:read` | Resolves the active connection so the workbench can open the right cluster |
+
+### Notes for review
+
+- The sidecar is Go (`backend/`), talks JSON-RPC over stdio, no shell-outs, no network calls other than the configured Kafka brokers.
+- No credentials are persisted by the plugin; the broker address is cached in `DBX_PLUGIN_DATA_DIR` only to survive a workbench rebuild.
+- Message fetching is read-only by default; produce/delete are explicit buttons behind confirmation.
+- The package is unsigned; please sign it with the store key.
+```
+
+## 我这边还缺什么
+
+- 你的 **GitHub 账号/仓库名**（生成文件里现在是 `OWNER` 占位）
+- 推送权限：本机没有 GitHub token、没有 SSH key，`gh` 也没装，所以 `git push` 和开 PR 这两步需要你给凭据，或者你手动执行

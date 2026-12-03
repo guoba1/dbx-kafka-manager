@@ -1,0 +1,211 @@
+{
+  "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
+  "manifest_version": 1,
+  "id": "com.ycfm.dbx.kafka-manager",
+  "name": "Kafka Manager",
+  "version": "0.6.1",
+  "publisher": "ycfm",
+  "description": "A Kafka console for DBX with a cluster tree, topic browser, message viewer and consumer group lag, styled after the desktop Kafka Manager.",
+  "icon": "assets/plugin.svg",
+  "engines": {
+    "dbx": ">=0.6.43",
+    "host_api": "1"
+  },
+  "permissions": [
+    "host.workbench",
+    "host.events",
+    "host.storage",
+    "host.connections:read"
+  ],
+  "entrypoints": {
+    "backend": {
+      "executable": "bin/dbx-kafka-manager.exe"
+    },
+    "ui": {
+      "root": "ui",
+      "entry": "ui/index.html"
+    }
+  },
+  "contributions": [
+    {
+      "type": "connection-provider",
+      "id": "com.ycfm.dbx.kafka-manager.connection",
+      "label": "Kafka (Kafka Manager)",
+      "icon": "assets/connection.svg",
+      "database_type": "kafka-manager",
+      "description": "Browse topics, partitions, messages and consumer groups of a Kafka cluster.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Connection name",
+          "type": "text",
+          "default": "Kafka",
+          "binding": "name",
+          "required": true
+        },
+        {
+          "key": "host",
+          "label": "Broker 地址",
+          "type": "text",
+          "binding": "host",
+          "placeholder": "10.0.0.11:9092 或 10.0.0.11:9092,10.0.0.12:9092",
+          "required": true,
+          "description": "多个 broker 用英文逗号分隔；不写端口默认 9092。"
+        },
+        {
+          "key": "sasl_mechanism",
+          "label": "SASL mechanism",
+          "type": "select",
+          "binding": "config",
+          "default": "none",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "PLAIN",
+              "value": "plain"
+            },
+            {
+              "label": "SCRAM-SHA-256",
+              "value": "scram-sha-256"
+            },
+            {
+              "label": "SCRAM-SHA-512",
+              "value": "scram-sha-512"
+            }
+          ]
+        },
+        {
+          "key": "username",
+          "label": "Username",
+          "type": "text",
+          "binding": "config",
+          "visible_when": {
+            "field": "sasl_mechanism",
+            "one_of": [
+              "plain",
+              "scram-sha-256",
+              "scram-sha-512"
+            ]
+          }
+        },
+        {
+          "key": "password",
+          "label": "Password",
+          "type": "password",
+          "binding": "secret",
+          "visible_when": {
+            "field": "sasl_mechanism",
+            "one_of": [
+              "plain",
+              "scram-sha-256",
+              "scram-sha-512"
+            ]
+          }
+        },
+        {
+          "key": "tls",
+          "label": "Use TLS",
+          "type": "boolean",
+          "binding": "config",
+          "default": false
+        },
+        {
+          "key": "tls_skip_verify",
+          "label": "Skip TLS verification",
+          "type": "boolean",
+          "binding": "config",
+          "default": false,
+          "visible_when": {
+            "field": "tls",
+            "one_of": [
+              true
+            ]
+          }
+        },
+        {
+          "key": "client_id",
+          "label": "Client ID",
+          "type": "text",
+          "binding": "config",
+          "default": "dbx-kafka-manager"
+        },
+        {
+          "key": "timeout_secs",
+          "label": "Connect timeout (seconds)",
+          "type": "number",
+          "binding": "config",
+          "default": 10
+        }
+      ],
+      "workbench": "com.ycfm.dbx.kafka-manager.workbench",
+      "capabilities": [
+        "test",
+        "connect",
+        "disconnect"
+      ]
+    },
+    {
+      "type": "workbench",
+      "id": "com.ycfm.dbx.kafka-manager.workbench",
+      "label": "Kafka Manager",
+      "description": "Cluster tree, topics, messages and consumer groups.",
+      "icon": "assets/plugin.svg"
+    }
+  ],
+  "localizations": {
+    "zh-CN": {
+      "name": "Kafka Manager",
+      "description": "面向 DBX 的 Kafka 控制台：集群树、主题浏览、消息查看与消费组 Lag，界面沿用桌面版 Kafka Manager 的风格。",
+      "contributions": {
+        "com.ycfm.dbx.kafka-manager.connection": {
+          "label": "Kafka（Kafka Manager）",
+          "description": "浏览 Kafka 集群的主题、分区、消息与消费组。",
+          "fields": {
+            "display_name": {
+              "label": "连接名称"
+            },
+            "host": {
+              "label": "Broker 地址",
+              "placeholder": "10.0.0.11:9092 或 10.0.0.11:9092,10.0.0.12:9092",
+              "description": "多个 broker 用英文逗号分隔；不写端口默认 9092。"
+            },
+            "sasl_mechanism": {
+              "label": "SASL 认证",
+              "options": {
+                "none": "无",
+                "plain": "PLAIN",
+                "scram-sha-256": "SCRAM-SHA-256",
+                "scram-sha-512": "SCRAM-SHA-512"
+              }
+            },
+            "username": {
+              "label": "用户名"
+            },
+            "password": {
+              "label": "密码"
+            },
+            "tls": {
+              "label": "启用 TLS"
+            },
+            "tls_skip_verify": {
+              "label": "跳过 TLS 证书校验"
+            },
+            "client_id": {
+              "label": "客户端 ID"
+            },
+            "timeout_secs": {
+              "label": "连接超时（秒）"
+            }
+          }
+        },
+        "com.ycfm.dbx.kafka-manager.workbench": {
+          "label": "Kafka Manager",
+          "description": "集群树、主题、消息与消费组。"
+        }
+      }
+    }
+  }
+}
