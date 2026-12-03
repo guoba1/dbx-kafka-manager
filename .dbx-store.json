@@ -14,8 +14,8 @@
     "host.storage",
     "host.connections:read"
   ],
-  "source": "https://github.com/OWNER/dbx-kafka-manager",
-  "homepage": "https://github.com/OWNER/dbx-kafka-manager",
+  "source": "https://github.com/guoba1/dbx-kafka-manager",
+  "homepage": "https://github.com/guoba1/dbx-kafka-manager",
   "license": "MIT",
   "releaseNotes": "First public release: topic tree, message viewer with per-column resizing, consumer group lag scoped to a topic, favourites, and paged fetching for large result sets.",
   "localizations": {

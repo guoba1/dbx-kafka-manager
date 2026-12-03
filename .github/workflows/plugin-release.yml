@@ -16,5 +16,5 @@ jobs:
       package-path: dist/*.dbxp
       metadata-path: dist/*.artifact.json
       plugin-cli-version: 0.1.10
-      go-version: "1.22.x"
+      go-version: "1.26.x"
       rust-toolchain: ""
