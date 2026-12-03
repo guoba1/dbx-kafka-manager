@@ -1,12 +1,13 @@
 {
   "name": "Kafka Manager",
-  "description": "A Kafka console for DBX: browse topics, read messages with JSON highlighting, follow consumer group lag, and pin favourites. Ships as a small Go sidecar instead of a JVM tool.",
+  "description": "A fast, low-memory Kafka console for DBX: pin the topics you check every day, search recent messages with JSON highlighting, and pull every partition in parallel instead of one by one.",
   "icon": "assets/plugin.svg",
   "tags": [
     "kafka",
     "message-queue",
     "streaming",
-    "devtools"
+    "devtools",
+    "monitoring"
   ],
   "permissions": [
     "host.workbench",
@@ -17,11 +18,11 @@
   "source": "https://github.com/guoba1/dbx-kafka-manager",
   "homepage": "https://github.com/guoba1/dbx-kafka-manager",
   "license": "MIT",
-  "releaseNotes": "First public release: topic tree, message viewer with per-column resizing, consumer group lag scoped to a topic, favourites, and paged fetching for large result sets.",
+  "releaseNotes": "Favourites with pinning, parallel multi-partition fetching, per-topic consumer lag, resizable columns, and paged loading for very large result sets.",
   "localizations": {
     "zh-CN": {
       "name": "Kafka Manager",
-      "description": "面向 DBX 的 Kafka 控制台：主题浏览、消息查看（JSON 高亮）、消费组 Lag、主题收藏。用 Go 侧车实现，不依赖 JVM。"
+      "description": "轻快的 Kafka 控制台：常用 Topic 收藏置顶、多分区并发拉取、消息 JSON 高亮、按 Topic 查消费组 Lag。Go 侧车实现，常驻内存仅几十 MB。"
     }
   }
 }

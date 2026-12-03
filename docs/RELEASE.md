@@ -1,0 +1,143 @@
+# 发版与上架手册
+
+> 目的：把「改完代码 → 发版 → 更新商店」的完整流程写死在这里，换机器或换会话也能照着做完。
+
+## 0. 环境准备
+
+| 依赖 | 版本 | 说明 |
+| --- | --- | --- |
+| Go | **1.26+** | `franz-go v1.22.3` 要求 `go >= 1.26.0`，低版本会在 CI 报 `go.mod requires go >= 1.26.0` |
+| Node | 22+ | 运行 `@dbx-app/plugin-cli` |
+| DBX Plugin CLI | 0.1.10 | `npm i -g @dbx-app/plugin-cli@0.1.10` |
+| Git | 任意 | 需要 GitHub 凭据（本机用 Git Credential Manager） |
+
+## 1. 改版本号（两处必须同步）
+
+```bash
+# manifest.json
+"version": "0.6.4"
+
+# backend/main.go
+pluginVersion = "0.6.4"
+```
+
+> 两个版本号不一致时，DBX 会报 **`Sidecar identity or protocol does not match manifest`**，插件装上也用不了。
+> 商店规则：**已发布的资产不可覆盖**，任何字节变化都必须递增版本号。
+
+## 2. 本地构建 + 自测
+
+```bash
+npx @dbx-app/plugin-cli package .
+# dist/com.ycfm.dbx.kafka-manager-<ver>-windows-x64.dbxp (+ .artifact.json)
+```
+
+装到本地 DBX，至少确认：能连上集群、能翻页、收藏/列宽等交互正常。
+
+## 3. 提交并打 tag
+
+```bash
+git add -A
+git commit -m "feat: <一句话说明>"
+git tag -a v0.6.4 -m "v0.6.4"
+git push origin main
+git push origin v0.6.4
+```
+
+## 4. 创建 Release 触发 CI
+
+`.github/workflows/plugin-release.yml` 订阅 `release: published`，会调用官方 reusable workflow 构建**未签名**候选包。
+
+网页创建：<https://github.com/guoba1/dbx-kafka-manager/releases/new?tag=v0.6.4>
+
+或用 API（本机 GCM 凭据可直接用）：
+
+```bash
+TOKEN=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill | sed -n 's/^password=//p')
+curl -s -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
+  https://api.github.com/repos/guoba1/dbx-kafka-manager/releases \
+  -d '{"tag_name":"v0.6.4","name":"Kafka Manager 0.6.4","body":"...","draft":false,"prerelease":false}'
+```
+
+### CI 的两个坑
+
+1. **Go 版本**：工作流里 `go-version: "1.26.x"`，别再写成 1.22。
+2. **macOS arm64 排队**：`macos-15` 免费跑者经常十几分钟不分配，导致整个 run 卡在 queued。当前用 `build-matrix` 只构建 4 个平台：
+
+   | runner | target |
+   | --- | --- |
+   | ubuntu-24.04 | linux-x64 |
+   | ubuntu-24.04-arm | linux-arm64 |
+   | windows-2022 | windows-x64 |
+   | macos-15-intel | darwin-x64 |
+
+   需要 darwin-arm64 时，把 `{"runner":"macos-15","target":"darwin-arm64"}` 加回矩阵，并接受较长排队。
+
+## 5. 验证 Release 资产
+
+```bash
+curl -s -H "Authorization: token $TOKEN" \
+  https://api.github.com/repos/guoba1/dbx-kafka-manager/releases/tags/v0.6.4 \
+  | python -c "import sys,json;[print(a['name'],a['size']) for a in json.load(sys.stdin)['assets']]"
+```
+
+应包含：各平台 `.dbxp` + `release-candidates.json`（CI 生成，结构是 `{plugin, artifacts[]}`）。
+
+> CI 生成的 `release-candidates.json` 只是**商店同步用**的汇总，**不是**商店候选文件格式，别直接丢给 PR。
+
+## 6. 生成商店候选文件
+
+```bash
+# 下载 Release 里的 release-candidates.json 后
+python tools/make-store-candidate.py \
+  --repo guoba1/dbx-kafka-manager \
+  --artifact dist/com.ycfm.dbx.kafka-manager-0.6.4-windows-x64.artifact.json
+```
+
+或在多平台时直接按 `release-candidates.json` 里的 sha256/size 生成（见 `store-pr/` 里现有文件的结构）。
+
+产物：
+
+- `store-pr/publishers/ycfm.json`（**仅首次上架需要**）
+- `store-pr/candidates/com.ycfm.dbx.kafka-manager.json`
+
+本地校验：
+
+```bash
+git clone --depth 1 https://github.com/guoba1/dbx-store.git /tmp/dbx-store
+cp store-pr/candidates/*.json /tmp/dbx-store/candidates/
+cd /tmp/dbx-store && node scripts/validate.mjs
+# 期望：schema 全过，只剩 "open candidate(s) awaiting DBX Store signing"
+```
+
+## 7. 更新上架 PR
+
+**首次上架**：fork `t8y2/dbx-store` → 新分支 → 放 `publishers/ycfm.json` + `candidates/<id>.json` → 开 PR（用官方模板填能力/权限/数据访问/侧车行为）。
+
+**已上架后更新版本**：在自己的 fork 里替换 `candidates/<id>.json`（只改 `version` 和 `targets` 即可，其余字段会保留旧值），推到**同一个 PR 分支**或新开 PR。
+
+```bash
+cd /tmp/dbx-store
+git checkout add-kafka-manager        # 或新建分支
+cp <repo>/store-pr/candidates/com.ycfm.dbx.kafka-manager.json candidates/
+git commit -am "Update Kafka Manager to 0.6.4" && git push
+```
+
+维护者在 PR 下评论 `/sign` 或跑受保护工作流 `Sign plugin PR candidates`，签名后 CI 转绿、合并即上架。
+
+## 8. 常见错误对照
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `go.mod requires go >= 1.26.0` | CI 用了 1.22 | 改 `go-version: "1.26.x"` |
+| run 一直 `queued` | macOS 跑者不足 | 从 `build-matrix` 去掉 `macos-15` |
+| `Sidecar identity or protocol does not match manifest` | manifest 与 main.go 版本不一致 | 两处同步 |
+| 商店 CI `open candidate(s) awaiting DBX Store signing` | 正常现象 | 等维护者签名 |
+| `git push` 报 `schannel: server closed abruptly` | 代理抖动 | 重试 2–3 次即可 |
+| 插件报 `请填写 Broker 地址` | 工作台没拿到连接配置 | 已通过 `DBX_PLUGIN_DATA_DIR/connections.json` 兜底；仍报错则重开连接 |
+
+## 9. 当前状态
+
+- 源码：<https://github.com/guoba1/dbx-kafka-manager>
+- 最新 Release：<https://github.com/guoba1/dbx-kafka-manager/releases/tag/v0.6.3>
+- 上架 PR：<https://github.com/t8y2/dbx-store/pull/651>（审核中）
+- 商店元数据：`.dbx-store.json`（首次上架/改文案时才需要动）
