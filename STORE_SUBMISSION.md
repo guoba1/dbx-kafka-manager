@@ -1,5 +1,14 @@
 # 上架到 DBX 官方商店（t8y2/dbx-store）
 
+> **状态（2026-12-03）**：已提交，等待维护者审核与签名。
+>
+> - 源码仓库：https://github.com/guoba1/dbx-kafka-manager
+> - Release v0.6.3：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
+> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651
+>
+> CI 在签名前会一直保持红色（`open candidate(s) awaiting DBX Store signing`），这是官方设计，不是失败。
+> `darwin-arm64` 因为 macOS arm64 runner 排队太久，下个版本补。
+
 已经准备好的材料：
 
 | 文件 | 用途 |
