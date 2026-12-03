@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "com.ycfm.dbx.kafka-manager",
   "name": "Kafka Manager",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "publisher": "ycfm",
   "description": "A Kafka console for DBX with a cluster tree, topic browser, message viewer and consumer group lag, styled after the desktop Kafka Manager.",
   "icon": "assets/plugin.svg",
