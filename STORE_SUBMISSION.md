@@ -4,7 +4,7 @@
 >
 > - 源码仓库：https://github.com/guoba1/dbx-kafka-manager
 > - Release v0.6.3：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
-> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651
+> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651（标题 `Add Kafka Manager 0.6.4`）
 >
 > CI 在签名前会一直保持红色（`open candidate(s) awaiting DBX Store signing`），这是官方设计，不是失败。
 > `darwin-arm64` 因为 macOS arm64 runner 排队太久，下个版本补。
@@ -20,6 +20,12 @@
 | `store-pr/publishers/ycfm.json` | 生成物：提交到 dbx-store 的发布者记录 |
 | `store-pr/candidates/com.guoba.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
 | `.github/workflows/plugin-release.yml` | 已有：调用官方 reusable workflow，Release 时自动构建并上传 `.dbxp` + `.artifact.json` |
+
+## 提交规范（重要）
+
+1. **插件 ID 前缀不能用 `com.ycfm`**，统一用 `com.guoba.*`（当前：`com.guoba.kafka-manager`）。
+2. 提交到 `dbx-store` 的 **PR 标题与 commit message 不要带插件 ID**，写成 `Add Kafka Manager 0.6.4` 即可。
+3. 改 ID 属于破坏性变更：必须递增版本、重新构建、新 Release、新候选文件，旧 PR 里的旧 candidate 要删掉。
 
 ## 流程（官方要求：PR 到 `t8y2/dbx-store:main`，不是 Issue）
 
@@ -39,7 +45,7 @@ git push -u origin main
 然后在 GitHub 上创建 Tag **`v0.6.1`** 并发布 Release。`.github/workflows/plugin-release.yml` 会自动：
 
 - 用 `dbx-plugin package .` 构建**未签名**候选包
-- 上传 `com.guoba.kafka-manager-0.6.1-windows-x64.dbxp` 与对应 `.artifact.json`
+- 上传 `com.guoba.kafka-manager-<ver>-windows-x64.dbxp` 与对应 `.artifact.json`
 - 生成 `release-candidates.json`
 
 ### 2. 用真实产物的哈希刷新候选文件
@@ -50,7 +56,7 @@ CI 构建的包与本地构建的字节不同，**sha256 必须来自 Release �
 # 从 Release 下载 artifact 后
 python tools/make-store-candidate.py \
   --repo <你的账号>/dbx-kafka-manager \
-  --artifact ./com.guoba.kafka-manager-0.6.1-windows-x64.artifact.json
+  --artifact ./com.guoba.kafka-manager-<ver>-windows-x64.artifact.json
 ```
 
 ### 3. 向 dbx-store 提 PR

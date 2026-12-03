@@ -11,6 +11,13 @@
 | DBX Plugin CLI | 0.1.10 | `npm i -g @dbx-app/plugin-cli@0.1.10` |
 | Git | 任意 | 需要 GitHub 凭据（本机用 Git Credential Manager） |
 
+## 0.5 ID 命名规则（踩过的坑）
+
+- **插件 ID 前缀不能用 `com.ycfm`**，商店要求用 `com.guoba.*`
+- 当前：`com.guoba.kafka-manager`（连接提供者 `.connection`、工作台 `.workbench`）
+- **PR 标题和 commit message 不要带插件 ID**，写 `Add Kafka Manager 0.6.4`
+- 改 ID = 破坏性变更：递增版本 → 重新构建 → 新 Release → 新候选文件，并删掉旧 candidate
+
 ## 1. 改版本号（两处必须同步）
 
 ```bash
