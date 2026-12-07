@@ -1621,7 +1621,7 @@ function renderLinks() {
 
   const parts = [];
   if (!state.links.length) {
-    parts.push('<div class="link-empty">还没有链接。右键任意 Kafka 连接 →「导入 kafka-manager / 导入 kafka offset」，或点下方新建。</div>');
+    parts.push('<div class="link-empty">还没有链接。点下方「新建链接」添加。</div>');
   } else {
     allLinkGroups().forEach((group) => {
       const rows = state.links

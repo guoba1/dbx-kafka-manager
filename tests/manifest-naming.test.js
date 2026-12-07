@@ -57,7 +57,8 @@ check("backend pluginVersion matches manifest", () => {
 check("context menus point at real workbenches", () => {
   const workbenches = new Set(manifest.contributions.filter((item) => item.type === "workbench").map((item) => item.id));
   const menus = manifest.contributions.filter((item) => item.type === "context-menu");
-  assert.ok(menus.length >= 4, "expected import and export menu items");
+  // The import/export entries are hidden for now (kept in
+  // tools/context-menu-contributions.json), so zero menus is valid.
   menus.forEach((menu) => {
     assert.strictEqual(menu.menu, "connection");
     assert.strictEqual(menu.action.type, "open-workbench");

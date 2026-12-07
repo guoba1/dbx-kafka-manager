@@ -1,0 +1,115 @@
+{
+  "_comment": "右键菜单入口（导入/导出 kafka-manager / kafka offset）。0.6.13 起从 manifest 移除以隐藏入口，UI 代码保留。恢复时把 contributions 追加回 manifest.json 的 contributions，并把 localizations 合并回 localizations['zh-CN']['contributions']。",
+  "contributions": [
+    {
+      "type": "workbench",
+      "id": "com.guoba.kafka-manager.import.manager",
+      "label": "导入 kafka-manager 连接",
+      "description": "从 kafka-manager JSON 文件导入集群连接。",
+      "icon": "assets/plugin.svg"
+    },
+    {
+      "type": "context-menu",
+      "id": "com.guoba.kafka-manager.menu.import-manager",
+      "label": "导入 kafka-manager",
+      "description": "把 kafka-manager JSON 里的集群导入到链接列表。",
+      "icon": "assets/plugin.svg",
+      "menu": "connection",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "com.guoba.kafka-manager.import.manager"
+      }
+    },
+    {
+      "type": "workbench",
+      "id": "com.guoba.kafka-manager.import.offset",
+      "label": "导入 kafka offset 连接",
+      "description": "从 Offset Explorer 导出的 XML 导入集群连接。",
+      "icon": "assets/plugin.svg"
+    },
+    {
+      "type": "context-menu",
+      "id": "com.guoba.kafka-manager.menu.import-offset",
+      "label": "导入 kafka offset",
+      "description": "把 Offset Explorer 导出 XML 里的集群导入到链接列表。",
+      "icon": "assets/plugin.svg",
+      "menu": "connection",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "com.guoba.kafka-manager.import.offset"
+      }
+    },
+    {
+      "type": "workbench",
+      "id": "com.guoba.kafka-manager.export.manager",
+      "label": "导出 kafka-manager",
+      "description": "把链接导出为 kafka-manager JSON。",
+      "icon": "assets/plugin.svg"
+    },
+    {
+      "type": "context-menu",
+      "id": "com.guoba.kafka-manager.menu.export-manager",
+      "label": "导出 kafka-manager",
+      "description": "把链接导出为 kafka-manager JSON。",
+      "icon": "assets/plugin.svg",
+      "menu": "connection",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "com.guoba.kafka-manager.export.manager"
+      }
+    },
+    {
+      "type": "workbench",
+      "id": "com.guoba.kafka-manager.export.offset",
+      "label": "导出 kafka offset",
+      "description": "把链接导出为 Offset Explorer XML。",
+      "icon": "assets/plugin.svg"
+    },
+    {
+      "type": "context-menu",
+      "id": "com.guoba.kafka-manager.menu.export-offset",
+      "label": "导出 kafka offset",
+      "description": "把链接导出为 Offset Explorer XML。",
+      "icon": "assets/plugin.svg",
+      "menu": "connection",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "com.guoba.kafka-manager.export.offset"
+      }
+    }
+  ],
+  "localizations": {
+    "com.guoba.kafka-manager.import.manager": {
+      "label": "导入 kafka-manager 连接",
+      "description": "从 kafka-manager JSON 文件导入集群连接。"
+    },
+    "com.guoba.kafka-manager.menu.import-manager": {
+      "label": "导入 kafka-manager",
+      "description": "把 kafka-manager JSON 里的集群导入到链接列表。"
+    },
+    "com.guoba.kafka-manager.import.offset": {
+      "label": "导入 kafka offset 连接",
+      "description": "从 Offset Explorer 导出的 XML 导入集群连接。"
+    },
+    "com.guoba.kafka-manager.menu.import-offset": {
+      "label": "导入 kafka offset",
+      "description": "把 Offset Explorer 导出 XML 里的集群导入到链接列表。"
+    },
+    "com.guoba.kafka-manager.export.manager": {
+      "label": "导出 kafka-manager",
+      "description": "把链接导出为 kafka-manager JSON。"
+    },
+    "com.guoba.kafka-manager.menu.export-manager": {
+      "label": "导出 kafka-manager",
+      "description": "把链接导出为 kafka-manager JSON。"
+    },
+    "com.guoba.kafka-manager.export.offset": {
+      "label": "导出 kafka offset",
+      "description": "把链接导出为 Offset Explorer XML。"
+    },
+    "com.guoba.kafka-manager.menu.export-offset": {
+      "label": "导出 kafka offset",
+      "description": "把链接导出为 Offset Explorer XML。"
+    }
+  }
+}

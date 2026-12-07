@@ -14,7 +14,7 @@ import (
 
 const (
 	pluginID      = "com.guoba.kafka-manager"
-	pluginVersion = "0.6.12"
+	pluginVersion = "0.6.13"
 )
 
 type plugin struct {

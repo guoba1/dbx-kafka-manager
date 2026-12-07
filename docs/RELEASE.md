@@ -55,6 +55,16 @@ DBX 允许插件声明 `context-menu`，但只能在 **Sidebar Tree 的连接 / 
 
 导入弹窗的文件选择器是 `multiple`，一次可选多个文件：每个文件独立解析（自动识别格式）后合并、去重。
 
+## 0.66 右键菜单入口暂时隐藏（0.6.13）
+
+`manifest.json` 里不再声明 `context-menu` 与四个 `.import.*` / `.export.*` workbench 贡献，所以右键菜单看不到那四行；**UI 代码（弹窗、解析、导出、`detectLinkIntent`）全部保留**。
+
+被移除的 8 条贡献与其 zh-CN 文案存放在 `tools/context-menu-contributions.json`。恢复时：
+
+1. 把该文件的 `contributions` 追加回 `manifest.json` 的 `contributions`
+2. 把 `localizations` 合并回 `localizations['zh-CN']['contributions']`
+3. `python tools/bump-version.py <新版本>` 后重新打包
+
 ## 0.65 链接（集群）数据与格式
 
 侧栏「链接」是插件自己的集群清单，**不写 DBX 连接**。改动这里不需要动后端，但属于 `ui/` 变更，照样要重打包。
