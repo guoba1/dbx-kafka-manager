@@ -15,7 +15,7 @@
 | --- | --- |
 | `LICENSE` | MIT，商店审核会看 |
 | `.dbx-store.json` | 商店展示信息（名称/描述/标签/权限/图标），首次上架用 |
-| `tools/make-store-candidate.py` | 从 `.artifact.json` 生成候选文件，sha256 与 size 直接取自产物，不会写错 |
+| `tools/make-store-candidate.py` | 从 CI 的 `release-candidates.json`（或单个 `.artifact.json`）生成候选文件，`id/publisher/version` 取自 `manifest.json`，sha256 与 size 取自产物，不会写错 |
 | `release-candidates.json` | 生成物：附在 GitHub Release 上 |
 | `store-pr/publishers/guoba.json` | 生成物：提交到 dbx-store 的发布者记录 |
 | `store-pr/candidates/com.guoba.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
@@ -54,11 +54,13 @@ git push -u origin main
 CI 构建的包与本地构建的字节不同，**sha256 必须来自 Release 上的 `.artifact.json`**：
 
 ```bash
-# 从 Release 下载 artifact 后
+# 把 Release 里的 release-candidates.json 下载为 dist/rc.json 后
 python tools/make-store-candidate.py \
   --repo <你的账号>/dbx-kafka-manager \
-  --artifact ./com.guoba.kafka-manager-<ver>-windows-x64.artifact.json
+  --release-json dist/rc.json
 ```
+
+脚本从 `manifest.json` 取 `id/publisher/version`，四个平台的 sha256/size 全部来自 CI 产物；publisher 不一致会直接导致签名失败，所以不要手改候选文件里的 `publisher`。
 
 ### 3. 向 dbx-store 提 PR
 

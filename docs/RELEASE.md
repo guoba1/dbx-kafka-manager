@@ -106,13 +106,16 @@ curl -s -H "Authorization: token $TOKEN" \
 ## 6. 生成商店候选文件
 
 ```bash
-# 下载 Release 里的 release-candidates.json 后
+# 推荐：直接用 CI 汇总（四个平台的 sha256/size 一次生成）
+# 先把 Release 里的 release-candidates.json 下载到 dist/rc.json
 python tools/make-store-candidate.py \
   --repo guoba1/dbx-kafka-manager \
-  --artifact dist/com.guoba.kafka-manager-0.6.4-windows-x64.artifact.json
+  --release-json dist/rc.json
 ```
 
-或在多平台时直接按 `release-candidates.json` 里的 sha256/size 生成（见 `store-pr/` 里现有文件的结构）。
+单个本地构建也可以：`--artifact dist/<id>-<ver>-windows-x64.artifact.json`。
+
+脚本从 `manifest.json` 读 `id / publisher / version`，并会**删掉** `store-pr/` 下 publisher 或 candidate 名不一致的旧文件。publisher 必须与 `manifest.json` 同值，否则签名工作流会拒（`manifest.publisher != candidate.publisher`）。
 
 产物：
 
