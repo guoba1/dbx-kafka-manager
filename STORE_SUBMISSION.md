@@ -1,10 +1,10 @@
 # 上架到 DBX 官方商店（t8y2/dbx-store）
 
-> **状态（2026-12-03）**：已提交，等待维护者审核与签名。
+> **状态（2026-12-07）**：审核通过技术核验，按意见修正后重新提交 0.6.5（publisher 统一为 `guoba`、修复消费组名 XSS）。
 >
 > - 源码仓库：https://github.com/guoba1/dbx-kafka-manager
-> - Release v0.6.3：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
-> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651（标题 `Add Kafka Manager 0.6.4`）
+> - Release v0.6.5：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
+> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651（标题 `Add Kafka Manager 0.6.5`）
 >
 > CI 在签名前会一直保持红色（`open candidate(s) awaiting DBX Store signing`），这是官方设计，不是失败。
 > `darwin-arm64` 因为 macOS arm64 runner 排队太久，下个版本补。
@@ -17,15 +17,16 @@
 | `.dbx-store.json` | 商店展示信息（名称/描述/标签/权限/图标），首次上架用 |
 | `tools/make-store-candidate.py` | 从 `.artifact.json` 生成候选文件，sha256 与 size 直接取自产物，不会写错 |
 | `release-candidates.json` | 生成物：附在 GitHub Release 上 |
-| `store-pr/publishers/ycfm.json` | 生成物：提交到 dbx-store 的发布者记录 |
+| `store-pr/publishers/guoba.json` | 生成物：提交到 dbx-store 的发布者记录 |
 | `store-pr/candidates/com.guoba.kafka-manager.json` | 生成物：提交到 dbx-store 的候选文件 |
 | `.github/workflows/plugin-release.yml` | 已有：调用官方 reusable workflow，Release 时自动构建并上传 `.dbxp` + `.artifact.json` |
 
 ## 提交规范（重要）
 
 1. **插件 ID 前缀不能用 `com.ycfm`**，统一用 `com.guoba.*`（当前：`com.guoba.kafka-manager`）。
-2. 提交到 `dbx-store` 的 **PR 标题与 commit message 不要带插件 ID**，写成 `Add Kafka Manager 0.6.4` 即可。
-3. 改 ID 属于破坏性变更：必须递增版本、重新构建、新 Release、新候选文件，旧 PR 里的旧 candidate 要删掉。
+2. **publisher 必须是 `guoba`**，与 GitHub 账号、ID 前缀一致；`manifest.json`、`publishers/guoba.json`、候选文件三处要同值（签名工作流硬校验 manifest 与 candidate 一致）。publisher 首次登记后不可静默转移，历史上同时出现 `com.guoba.*` 与 `ycfm` 两个身份被审核阻塞。
+3. 提交到 `dbx-store` 的 **PR 标题与 commit message 不要带插件 ID**，写成 `Add Kafka Manager 0.6.5` 即可。
+4. 改 ID / publisher 属于破坏性变更：必须递增版本、重新构建四个平台、新 Release、新候选文件，旧 PR 里的旧 candidate 与旧 publisher 记录要删掉。
 
 ## 流程（官方要求：PR 到 `t8y2/dbx-store:main`，不是 Issue）
 
@@ -63,7 +64,7 @@ python tools/make-store-candidate.py \
 
 1. Fork `https://github.com/t8y2/dbx-store`
 2. 把两个文件放进去（首次上架两个都要）：
-   - `publishers/ycfm.json`
+   - `publishers/guoba.json`
    - `candidates/com.guoba.kafka-manager.json`
 3. 向 `main` 开 **一个** PR，标题与正文参考下方模板
 

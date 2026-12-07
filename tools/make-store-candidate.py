@@ -3,7 +3,7 @@
 
 Usage:
     python tools/make-store-candidate.py --repo OWNER/dbx-kafka-manager \
-        --artifact dist/com.ycfm.dbx.kafka-manager-0.6.1-windows-x64.artifact.json
+        --artifact dist/com.guoba.kafka-manager-0.6.1-windows-x64.artifact.json
 
 Writes:
     release-candidates.json                     (attach to the GitHub Release)

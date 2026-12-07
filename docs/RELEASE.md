@@ -11,21 +11,33 @@
 | DBX Plugin CLI | 0.1.10 | `npm i -g @dbx-app/plugin-cli@0.1.10` |
 | Git | 任意 | 需要 GitHub 凭据（本机用 Git Credential Manager） |
 
-## 0.5 ID 命名规则（踩过的坑）
+## 0.5 命名规则（踩过的坑，审核严格校验）
 
 - **插件 ID 前缀不能用 `com.ycfm`**，商店要求用 `com.guoba.*`
 - 当前：`com.guoba.kafka-manager`（连接提供者 `.connection`、工作台 `.workbench`）
-- **PR 标题和 commit message 不要带插件 ID**，写 `Add Kafka Manager 0.6.4`
-- 改 ID = 破坏性变更：递增版本 → 重新构建 → 新 Release → 新候选文件，并删掉旧 candidate
+- **publisher 必须是 `guoba`**，与 GitHub 账号 `@guoba1`、ID 前缀三者一致。
+  - 三处必须同时是 `guoba`：`manifest.json` 的 `"publisher"`、`store-pr/publishers/guoba.json`、候选文件的 `publisher`
+  - 签名工作流会硬校验 `manifest.publisher == candidate.publisher`，不一致直接拒
+  - publisher 身份首次登记后**不可静默转移**，不要出现两个身份（历史坑：曾用 `ycfm` 同时配 `com.guoba.*`，被审核阻塞）
+- **PR 标题和 commit message 不要带插件 ID**，写 `Add Kafka Manager 0.6.5`
+- 改 ID 或 publisher = 破坏性变更：递增版本 → 重新构建四个平台 → 新 Release → 新候选文件，并删掉旧 candidate
+
+## 0.6 前端安全红线
+
+workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡网络外传、**不挡 RPC**。因此任何进入 `innerHTML` 的字符串（topic 之外的消费组名、headers、消息体）都必须当不可信输入处理：
+
+- `openModal(title, ...)` 内部已统一 `esc(title)`，调用方传纯文本即可，不要自己拼 HTML
+- 列表里的行数据**不要写进 `data-*` 再回读**：属性会实体解码，等价于原文回灌。用 `data-index` + 数组下标取回（如 `group-lag`）
+- 消息体、key、header 一律走 `esc()`；`setHeader()` 只有显式传 `titleHtml` 时才注入 HTML
 
 ## 1. 改版本号（两处必须同步）
 
 ```bash
 # manifest.json
-"version": "0.6.4"
+"version": "0.6.5"
 
 # backend/main.go
-pluginVersion = "0.6.4"
+pluginVersion = "0.6.5"
 ```
 
 > 两个版本号不一致时，DBX 会报 **`Sidecar identity or protocol does not match manifest`**，插件装上也用不了。
@@ -104,7 +116,7 @@ python tools/make-store-candidate.py \
 
 产物：
 
-- `store-pr/publishers/ycfm.json`（**仅首次上架需要**）
+- `store-pr/publishers/guoba.json`（**仅首次上架需要**）
 - `store-pr/candidates/com.guoba.kafka-manager.json`
 
 本地校验：
@@ -118,7 +130,7 @@ cd /tmp/dbx-store && node scripts/validate.mjs
 
 ## 7. 更新上架 PR
 
-**首次上架**：fork `t8y2/dbx-store` → 新分支 → 放 `publishers/ycfm.json` + `candidates/<id>.json` → 开 PR（用官方模板填能力/权限/数据访问/侧车行为）。
+**首次上架**：fork `t8y2/dbx-store` → 新分支 → 放 `publishers/guoba.json` + `candidates/<id>.json` → 开 PR（用官方模板填能力/权限/数据访问/侧车行为）。
 
 **已上架后更新版本**：在自己的 fork 里替换 `candidates/<id>.json`（只改 `version` 和 `targets` 即可，其余字段会保留旧值），推到**同一个 PR 分支**或新开 PR。
 

@@ -95,6 +95,13 @@ dbx-kafka-manager/
     └── store.go           # 连接地址缓存（不存密码）
 ```
 
+**安全边界**：工作台的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只能挡住网络外传、挡不住 RPC。所以所有来自 Kafka 的字符串（消费组名、key、header、消息体）都按不可信输入处理：
+
+- `openModal()` 内部统一 `esc(title)`，调用方只传纯文本
+- 行数据不写进 `data-*` 再回读（属性会实体解码，等于原文回灌），改用 `data-index` + 数组下标
+- 消息体、key、header 一律 `esc()`，`setHeader()` 只有显式传 `titleHtml` 才注入 HTML
+- 回归测试：`npm i jsdom --no-save && node tests/group-name-xss.js`（恶意组名必须按纯文本渲染）
+
 **低内存的几个关键点**：
 
 | 措施 | 效果 |

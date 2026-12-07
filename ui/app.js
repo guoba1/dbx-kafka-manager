@@ -938,7 +938,10 @@ async function renderTopicGroups(clusterId, topic) {
       { label: '总 Lag', width: 110, cls: 'right mono', render: (row) => row.lag.toLocaleString() },
       {
         label: '操作', width: 120, cls: 'actions',
-        render: (row) => `<button class="link-action" data-action="group-lag" data-group="${esc(row.group)}">查看 Lag</button>`,
+        // Address the row by index: group names are arbitrary strings and
+        // anything written into an attribute comes back decoded through
+        // dataset, so a crafted name would round-trip into the modal title.
+        render: (_row, index) => `<button class="link-action" data-action="group-lag" data-index="${index}">查看 Lag</button>`,
       },
     ];
 
@@ -980,10 +983,15 @@ async function showGroupLag(group) {
 /* ------------------------------------------------------------------ modal */
 
 function openModal(title, bodyHtml, buttons) {
+  // Every call site passes plain text, so escape here instead of relying on
+  // each caller. The workbench CSP allows inline handlers, which means one
+  // unescaped string (a consumer-group name, for example) is enough for a
+  // crafted value to run script and reach kafka/deleteTopic over RPC.
+  const safeTitle = esc(title);
   const root = el('modal-root');
   root.innerHTML = `<div class="modal-backdrop" data-action="close-modal">
       <div class="modal" data-role="panel">
-        <div class="modal-head"><span>${title}</span><span class="spacer"></span>
+        <div class="modal-head"><span>${safeTitle}</span><span class="spacer"></span>
           <button class="icon-btn" data-action="close-modal">✕</button></div>
         <div class="modal-body">${bodyHtml}</div>
         <div class="modal-foot"><span class="hint"></span><span class="spacer"></span>
@@ -1278,9 +1286,13 @@ document.addEventListener('click', async (event) => {
     case 'topic-groups':
       await renderTopicGroups(state.view.clusterId || state.activeId, state.view.topic || target.dataset.topic);
       break;
-    case 'group-lag':
-      await showGroupLag(target.dataset.group);
+    case 'group-lag': {
+      const index = Number(target.dataset.index);
+      const row = state.groups[index];
+      if (!row) return;
+      await showGroupLag(row.group);
       break;
+    }
     case 'select-message': {
       const index = Number(target.dataset.index);
       const item = state.messages[index];

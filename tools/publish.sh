@@ -42,7 +42,7 @@ echo "下一步（浏览器打开，创建 Release 触发 CI 构建）："
 echo "  https://github.com/$slug/releases/new?tag=$tag"
 echo
 echo "Release 标题随便写，正文填变更说明，点 Publish release。"
-echo "CI 完成后 Release 里会出现 com.ycfm.dbx.kafka-manager-*-windows-x64.dbxp 与 .artifact.json。"
+echo "CI 完成后 Release 里会出现 com.guoba.kafka-manager-*-windows-x64.dbxp 与 .artifact.json。"
 echo
 echo "然后下载 .artifact.json，生成商店候选文件："
-echo "  python tools/make-store-candidate.py --repo $slug --artifact ./com.ycfm.dbx.kafka-manager-*-windows-x64.artifact.json"
+echo "  python tools/make-store-candidate.py --repo $slug --artifact ./com.guoba.kafka-manager-*-windows-x64.artifact.json"
