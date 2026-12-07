@@ -73,7 +73,7 @@ body.is-resizing-v { cursor: row-resize; user-select: none; }
 
 .sidebar {
   display: grid;
-  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: 6px;
   min-height: 0;
   padding: 8px 6px 6px;

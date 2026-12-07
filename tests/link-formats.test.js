@@ -117,14 +117,6 @@ function check(label, condition, detail) {
   const again = window.addImportedLinks(parsedJson.links, "导入分组");
   check("duplicates skipped", again.added === 0 && again.skipped === 2, again);
 
-  const groupHead = [...window.document.querySelectorAll(".link-group-head .label")]
-    .some((node) => node.textContent === "导入分组");
-  check("group rendered in sidebar", groupHead);
-  const rows = window.document.querySelectorAll('[data-action="open-link"]');
-  check("rows rendered", rows.length === 2, rows.length);
-  check("dbx connections are not listed", ![...window.document.querySelectorAll(".link-group-head .label")]
-    .some((node) => node.textContent === "DBX 连接"));
-
   // ---- export -------------------------------------------------------------
   const exported = JSON.parse(window.buildLinkExport("kafka-manager", false));
   const sample = exported.links.find((item) => item.name === "uat-正式");
@@ -143,7 +135,7 @@ function check(label, condition, detail) {
   check("group export filters by group", groupExport.links.length === 2, groupExport.links.length);
   check("group export filename", window.exportFileName("kafka-manager", "group:导入分组").includes("导入分组"));
 
-  check("no import/export icons in the shelf header", !window.document.getElementById("btn-import-links") && !window.document.getElementById("btn-export-links"));
+  check("links shelf is gone", !window.document.getElementById("link-list") && !window.document.getElementById("btn-links"));
 
   const merged = window.parseImportSources([JSON.stringify([{ name: "A", host: "a:9092" }]), JSON.stringify([{ name: "B", host: "b:9092" }])], "kafka-manager");
   check("multi-file merge", merged.files === 2 && merged.links.length === 2, merged);
@@ -167,16 +159,6 @@ function check(label, condition, detail) {
   const roundTrip = window.parseLinkImport(xmlOut, "kafka-offset");
   check("xml round-trip hosts", roundTrip.links.map((item) => item.host).sort().join("|")
     === ["10.0.0.11:9092", "10.0.0.21:9092,10.0.0.22:9092"].sort().join("|"), roundTrip.links.map((item) => item.host));
-
-  // ---- opening a link switches the cluster --------------------------------
-  const firstRow = window.document.querySelector('[data-action="open-link"]');
-  firstRow.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-  await wait(500);
-  const sub = window.document.getElementById("view-sub").textContent;
-  check("switching shows the link name", sub.includes("uat-正式"), sub);
-  const sent = window.__lastInvoke && window.__lastInvoke.params;
-  check("switch sends the link host", sent && sent.connection && sent.connection.host === "10.0.0.11:9092", sent && sent.connection);
-  check("switch sends no DBX connection id", sent && sent.connectionId && String(sent.connectionId).startsWith("link:"), sent && sent.connectionId);
 
   // ---- context-menu entry points -----------------------------------------
   check("preset: kafka-manager menu", window.importPresetFromContribution("com.guoba.kafka-manager.import.manager") === "kafka-manager");
