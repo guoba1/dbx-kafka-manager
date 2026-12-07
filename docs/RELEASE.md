@@ -45,11 +45,16 @@ workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡
 ```
 
 ```xml
-<offsetExplorer version="1"><clusters>
-  <cluster><name>uat-正式</name><bootstrapServers>10.0.0.11:9092</bootstrapServers>
-    <url>http://cmak:9000</url><group>生产环境</group><favorite>true</favorite></cluster>
-</clusters></offsetExplorer>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<connections>
+    <connection bootstrap_servers="10.0.0.11:9092" broker_security_type="PLAINTEXT" chroot="/"
+      group="生产环境" groupId="1" host="" jaas_config="" name="uat-正式" port="2181"
+      sasl_mechanism="PLAIN" version="VERSION_4_3_0"/>
+    <groups><group id="1" name="生产环境"/></groups>
+</connections>
 ```
+
+这是 Offset Explorer「导出连接」的**原生结构**（属性而非子元素），导出会严格按这个结构生成；`url` / `favorite` 不在该格式里，需要这两项请用 kafka-manager 格式。
 
 解析是宽容的：Offset Explorer 各版本的标签名不一致，所以会把 `<cluster>` 下所有后代按别名表匹配（`bootstrapServers` / `brokers` / `host` / `zkHost` …），属性与子元素都认；`PLAINTEXT://` 之类前缀会被剥掉。回归测试：`node tests/link-formats.test.js`。
 

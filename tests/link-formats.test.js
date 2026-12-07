@@ -96,6 +96,21 @@ function check(label, condition, detail) {
   check("xml strips protocol prefix", parsedXml.links[0].host === "10.1.0.5:9092", parsedXml.links[0].host);
   check("xml attribute fallback", parsedXml.links[1].name === "测试集群" && parsedXml.links[1].host === "10.1.0.6:9092", parsedXml.links[1]);
 
+  // Offset Explorer's own export: attributes only, plus a <groups> block that
+  // must not be mistaken for a cluster.
+  const nativeXml = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<connections>
+    <connection bootstrap_servers="kafka75.example.com:9092,kafka76.example.com:9092" broker_security_type="PLAINTEXT" chroot="/" group="Clusters" groupId="1" host="" jaas_config="" name="uat-正式-trade集群" port="2181" sasl_mechanism="PLAIN" version="VERSION_4_3_0"/>
+    <groups>
+        <group id="1" name="Clusters"/>
+    </groups>
+</connections>`;
+  const parsedNative = window.parseLinkImport(nativeXml, "auto");
+  check("native oe file parsed", parsedNative.links.length === 1, parsedNative.links.length);
+  check("native oe name", parsedNative.links[0].name === "uat-正式-trade集群", parsedNative.links[0].name);
+  check("native oe brokers", parsedNative.links[0].host === "kafka75.example.com:9092,kafka76.example.com:9092", parsedNative.links[0].host);
+  check("native oe groups block ignored", parsedNative.links.length === 1);
+
   // ---- import into a chosen group ----------------------------------------
   const result = window.addImportedLinks(parsedJson.links, "导入分组");
   check("import adds both", result.added === 2 && result.skipped === 0, result);
@@ -122,7 +137,10 @@ function check(label, condition, detail) {
   check("favourite scope filters", onlyFav.links.length === 1 && onlyFav.links[0].favorite === true, onlyFav.links.length);
 
   const xmlOut = window.buildLinkExport("kafka-offset", false);
-  check("xml export has clusters", xmlOut.includes("<bootstrapServers>10.0.0.11:9092</bootstrapServers>"));
+  check("xml export uses <connections>", xmlOut.includes("<connections>") && xmlOut.includes("</connections>"));
+  check("xml export uses oe attributes", xmlOut.includes('<connection bootstrap_servers="10.0.0.11:9092"'));
+  check("xml export keeps groups", xmlOut.includes('<group id="1" name="导入分组"/>'), xmlOut.slice(-180));
+  check("xml export omits non-oe fields", !/\s(url|favorite)=/.test(xmlOut));
   check("xml export is well formed", !new window.DOMParser().parseFromString(xmlOut, "application/xml").getElementsByTagName("parsererror").length);
 
   // round-trip: our XML export parses back to the same hosts

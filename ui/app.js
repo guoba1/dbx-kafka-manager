@@ -1391,20 +1391,69 @@ function xmlEsc(value) {
   }[c]));
 }
 
+function buildKafkaOffsetXml(links) {
+  // Mirror Offset Explorer's own export byte-for-byte in structure: one
+  // <connection .../> per cluster, every setting carried as an attribute, plus
+  // a <groups> block. Child-element variants are not what OE writes, so a file
+  // produced that way would not load back into it.
+  const groups = [];
+  const groupIds = new Map();
+  const groupOf = (item) => {
+    const name = item.group || LINK_DEFAULT_GROUP;
+    if (!groupIds.has(name)) {
+      groupIds.set(name, String(groups.length + 1));
+      groups.push({ id: groupIds.get(name), name });
+    }
+    return { name, id: groupIds.get(name) };
+  };
+
+  const connections = links.map((item) => {
+    const group = groupOf(item);
+    const attrs = [
+      ['bootstrap_servers', item.host],
+      ['broker_security_type', 'PLAINTEXT'],
+      ['chroot', '/'],
+      ['group', group.name],
+      ['groupId', group.id],
+      ['host', ''],
+      ['jaas_config', ''],
+      ['keystore_location', ''],
+      ['keystore_password', ''],
+      ['keystore_privatekey', ''],
+      ['name', item.name],
+      ['port', '2181'],
+      ['sasl_callback', ''],
+      ['sasl_endpoint_token', ''],
+      ['sasl_mechanism', 'PLAIN'],
+      ['schema_registry_basic_auth', ''],
+      ['schema_registry_endpoint', ''],
+      ['schema_registry_ssl_keystore_location', ''],
+      ['schema_registry_ssl_keystore_password', ''],
+      ['schema_registry_ssl_keystore_private_key', ''],
+      ['schema_registry_ssl_truststore_location', ''],
+      ['schema_registry_ssl_truststore_password', ''],
+      ['truststore_location', ''],
+      ['truststore_password', ''],
+      ['version', 'VERSION_4_3_0'],
+    ];
+    return `    <connection ${attrs.map(([key, value]) => `${key}="${xmlEsc(value)}"`).join(' ')}/>`;
+  });
+
+  const groupBlock = groups.length
+    ? `    <groups>\n${groups.map((group) => `        <group id="${group.id}" name="${xmlEsc(group.name)}"/>`).join('\n')}\n    </groups>`
+    : '    <groups/>';
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<connections>
+${connections.join('\n')}
+${groupBlock}
+</connections>
+`;
+}
+
 function buildLinkExport(format, onlyFavorites) {
   const links = onlyFavorites ? state.links.filter((item) => item.favorite) : state.links;
-  if (format === 'kafka-offset') {
-    const body = links.map((item) => [
-      '    <cluster>',
-      `      <name>${xmlEsc(item.name)}</name>`,
-      `      <bootstrapServers>${xmlEsc(item.host)}</bootstrapServers>`,
-      `      <url>${xmlEsc(item.url || '')}</url>`,
-      `      <group>${xmlEsc(item.group || LINK_DEFAULT_GROUP)}</group>`,
-      `      <favorite>${item.favorite ? 'true' : 'false'}</favorite>`,
-      '    </cluster>',
-    ].join('\n')).join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<offsetExplorer version="1">\n  <clusters>\n${body}\n  </clusters>\n</offsetExplorer>\n`;
-  }
+  if (format === 'kafka-offset') return buildKafkaOffsetXml(links);
   return `${JSON.stringify({
     format: 'kafka-manager',
     version: 1,
@@ -1670,7 +1719,7 @@ function importLinksModal() {
     <label id="imp-new-row" hidden>新分组名称<input class="field" id="imp-new" placeholder="例如：生产环境" /></label>
     <label>选择文件<input class="field" id="imp-file" type="file" accept=".json,.xml,.txt,application/json,text/xml" /></label>
     <label>或粘贴内容<textarea class="field" id="imp-text" placeholder="kafka-manager JSON 或 kafka offset XML"></textarea></label>
-    <div class="hint">导入的链接会全部放在所选分组下面；名称与地址都相同的条目会跳过。</div>
+    <div class="hint">兼容 Offset Explorer「导出连接」生成的 XML；导入的链接会全部放在所选分组下面，名称与地址都相同的条目会跳过。</div>
   `, [
     { label: '取消', action: closeModal },
     {
@@ -1726,7 +1775,7 @@ function exportLinksModal() {
         <option value="fav">仅收藏（${favorites} 条）</option>
       </select>
     </label>
-    <div class="hint">文件名按格式与日期生成。若浏览器拦截下载，点「复制内容」直接拷走。</div>
+    <div class="hint">kafka offset 与 Offset Explorer 的导出文件结构一致，但该格式没有 URL / 收藏字段；需要完整迁移请用 kafka-manager 格式。</div>
   `, [
     { label: '取消', action: closeModal },
     {
