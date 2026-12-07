@@ -64,16 +64,22 @@ workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡
 
 审核方会逐包比对 `checksums.json` 与解包内容，改了不重打包会被打回。
 
-## 1. 改版本号（两处必须同步）
+## 1. 改版本号（一条命令，别手改）
 
 ```bash
-# manifest.json
-"version": "0.6.5"
-
-# backend/main.go
-pluginVersion = "0.6.5"
+python tools/bump-version.py 0.6.7
 ```
 
+它一次改完三处，并保证互相一致：
+
+| 位置 | 值 |
+| --- | --- |
+| `manifest.json` 的 `version` | `0.6.7` |
+| `manifest.json` 的 `name`、每个 `contributions[].label`、zh-CN 本地化 | **`kafka-Manager-0.6.7`** |
+| `backend/main.go` 的 `pluginVersion` | `0.6.7` |
+
+> **为什么显示名要带版本号**：DBX 的「新建连接 → 插件」里显示的是 `contributions[].label`，插件列表显示 `manifest.name`。旧包（`com.ycfm.dbx.kafka-manager`）卸载不干净时会和 `com.guoba.kafka-manager` 同名并列，根本分不清。所以可见名统一为 `kafka-Manager-<版本>`。
+> 校验：`node tests/manifest-naming.test.js`（名字、zh-CN、backend 版本、id 前缀一起断言）。
 > 两个版本号不一致时，DBX 会报 **`Sidecar identity or protocol does not match manifest`**，插件装上也用不了。
 > 商店规则：**已发布的资产不可覆盖**，任何字节变化都必须递增版本号。
 

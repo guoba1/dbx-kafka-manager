@@ -135,6 +135,9 @@ dbx-kafka-manager/
 ## 构建与发布
 
 ```bash
+# 改版本号（同时把 DBX 里的显示名同步成 kafka-Manager-<版本>）
+python tools/bump-version.py 0.6.7
+
 # 本地打包（需要 Go 1.26+，franz-go 的要求）
 npx @dbx-app/plugin-cli package .
 
