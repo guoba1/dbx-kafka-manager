@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Kafka Manager 0.6.14 更新说明</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: #1c1b22;
+    background: #fff;
+  }
+  .page { width: 182mm; margin: 0 auto; }
+  header { border-bottom: 2px solid #1c1b22; padding-bottom: 8px; margin-bottom: 12px; }
+  h1 { margin: 0 0 3px; font-size: 20px; letter-spacing: .2px; }
+  .sub { color: #5b5964; font-size: 11px; }
+  .meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px 18px;
+    margin-top: 9px;
+    font-size: 10px;
+  }
+  .meta div { display: flex; gap: 6px; }
+  .meta b { color: #5b5964; font-weight: 600; min-width: 52px; }
+  .meta a { color: #2f5bd7; text-decoration: none; }
+  h2 {
+    font-size: 12px;
+    margin: 13px 0 6px;
+    padding-left: 7px;
+    border-left: 3px solid #2f5bd7;
+  }
+  p { margin: 0 0 6px; }
+  ul { margin: 0 0 6px; padding-left: 16px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+  th, td { border: 1px solid #d7d5dd; padding: 3.5px 6px; text-align: left; }
+  th { background: #f4f3f7; font-weight: 600; color: #44424c; }
+  td.mono, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9px; }
+  td.hash { font-size: 7.4px; letter-spacing: -.1px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .box {
+    border: 1px solid #d7d5dd;
+    background: #faf9fc;
+    border-radius: 4px;
+    padding: 7px 9px;
+    margin-bottom: 6px;
+  }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: #eaeefb;
+    color: #2f5bd7;
+    font-size: 9px;
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .warn { background: #fdf6e8; border-color: #eadcba; }
+  .ok { color: #1f7a44; font-weight: 600; }
+  .muted { color: #5b5964; }
+  footer {
+    margin-top: 12px;
+    padding-top: 7px;
+    border-top: 1px solid #d7d5dd;
+    color: #5b5964;
+    font-size: 9px;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Kafka Manager 0.6.14 更新说明</h1>
+    <div class="sub">已上架插件的新版本更新 · 仅新增候选文件，未改动 listing 与 catalog</div>
+    <div class="meta">
+      <div><b>插件 ID</b><span class="mono">com.guoba.kafka-manager</span></div>
+      <div><b>publisher</b><span class="mono">guoba</span></div>
+      <div><b>版本</b><span>0.6.14</span></div>
+      <div><b>商店 PR</b><a href="https://github.com/t8y2/dbx-store/pull/661">#661</a></div>
+      <div><b>Release</b><a href="https://github.com/guoba1/dbx-kafka-manager/releases/tag/v0.6.14">v0.6.14</a></div>
+      <div><b>源码标签</b><a href="https://github.com/guoba1/dbx-kafka-manager/tree/v0.6.14">v0.6.14</a></div>
+    </div>
+  </header>
+
+  <p><span class="tag">背景</span>0.6.5 已合并并签名上架。本次是同一插件的小版本更新，只动工作台界面，不改插件身份、权限与网络行为，便于快速复核。</p>
+
+  <h2>本次改了什么</h2>
+  <ul>
+    <li><b>侧栏精简</b>：移除了「链接」区块（标题、分组、新建入口），工作台回到「收藏 + 主题树」两段式布局，恢复最初的 4 行网格。</li>
+    <li><b>显示名带版本号</b>：DBX 的连接选择器与插件列表显示 <span class="mono">kafka-Manager-0.6.14</span>，同一插件多版本并存时可以直接区分。此前 <span class="mono">ycfm</span> / <span class="mono">guoba</span> 的混淆正是缺少这一区分导致的。</li>
+    <li><b>入口收敛</b>：右键菜单里的插件导入/导出项已隐藏（对应清单声明移出 manifest，实现代码保留），避免出现点了没反应的入口。</li>
+    <li><b>细节修复</b>：设置面板 <span class="mono">hidden</span> 被 <span class="mono">display:grid</span> 覆盖导致多余字段显示；若干文案与空态调整。</li>
+  </ul>
+
+  <div class="box two">
+    <div>
+      <b>保持不变</b>
+      <ul>
+        <li>插件 ID 与 publisher 均未变</li>
+        <li>权限列表与 0.6.5 完全一致</li>
+        <li>仍无网络请求、无遥测</li>
+        <li>连接缓存仍只存地址与 SASL 用户名</li>
+      </ul>
+    </div>
+    <div>
+      <b>随之保留</b>
+      <ul>
+        <li>0.6.5 的消费组名 XSS 修复</li>
+        <li>模态框标题统一转义、行数据按索引寻址</li>
+        <li>回归测试 <span class="mono">tests/group-name-xss.js</span> 仍在跑</li>
+        <li>原生二进制、无子进程、无监听端口</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>产物与哈希</h2>
+  <table>
+    <thead>
+      <tr><th style="width:14%">target</th><th style="width:14%">size (bytes)</th><th>sha256（完整）</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="mono">darwin-x64</td><td class="mono">7 383 688</td><td class="mono hash">819e3b1460246ed7cebf0db301646db693f04ed27792dc74d4d86cab2a2fbf19</td></tr>
+      <tr><td class="mono">linux-arm64</td><td class="mono">6 593 919</td><td class="mono hash">4fff0e5c8f960124f15ffd69e2429804a27d3ae8f812dac4620620e767bde9eb</td></tr>
+      <tr><td class="mono">linux-x64</td><td class="mono">7 209 044</td><td class="mono hash">032aab1ea2863f6d00f57c82f03b3129e3fc6e3d504dca524aac47cb9b30996f</td></tr>
+      <tr><td class="mono">windows-x64</td><td class="mono">7 209 262</td><td class="mono hash">7c692ef13ddd1e14c382b72faed51f51a4a7767b93a4484c563a70f67e32d5b8</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:4px">完整哈希见 <span class="mono">candidates/com.guoba.kafka-manager.json</span>；数据来自 CI 生成的 <span class="mono">release-candidates.json</span>，非手工填写。</p>
+
+  <h2>已做的核验</h2>
+  <div class="two">
+    <div>
+      <ul>
+        <li><span class="ok">哈希一致</span>：candidate = Release 资产 = GitHub asset digest</li>
+        <li><span class="ok">回下载复算</span>：windows-x64 重新下载后 sha256 一致</li>
+        <li><span class="ok">包内身份</span>：manifest 的 id / version / publisher 与 candidate 相同</li>
+        <li><span class="ok">完整性</span>：checksums.json 覆盖 ui/app.js 等 7 个条目，全部通过</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><span class="ok">未签名</span>：包内无 signature.json</li>
+        <li><span class="ok">源码对应</span>：二进制 buildinfo 的 vcs.revision 指向 v0.6.14 标签提交</li>
+        <li><span class="ok">本地运行</span>：DBX 0.6.77-beta 下连接、主题、消息、消费组均正常</li>
+        <li><span class="ok">测试</span>：manifest 一致性、XSS 回归、link 格式测试全过</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>与商店规则的对齐</h2>
+  <div class="box">
+    PR 只新增 <span class="mono">candidates/com.guoba.kafka-manager.json</span>，其中只含新版本相关字段（version / source / releaseNotes / targets）；
+    <span class="mono">plugins/com.guoba.kafka-manager.json</span> 与 <span class="mono">catalog/index.json</span> 均未手工修改，交由签名工作流生成。
+    该版本尚未出现在已签名列表中，也未出现在 revoked.json 中。
+  </div>
+
+  <h2>CI 状态</h2>
+  <div class="box warn">
+    <b>Validate catalog = failure，原因是等待签名，不是候选文件错误。</b><br />
+    <span class="mono" style="font-size:8.8px">Catalog contains 1 open candidate(s) awaiting DBX Store signing: com.guoba.kafka-manager@0.6.14.</span><br />
+    维护者 review 后运行 <b>Sign plugin PR candidates</b> 即会转绿并把本版本写入 plugins 与 catalog。
+  </div>
+
+  <h2>已知限制</h2>
+  <p>本次仍无 <span class="mono">darwin-arm64</span>：免费 macOS arm64 runner 排队时间不可控（此前实测 14 分钟以上仍 queued），因此矩阵维持四平台；Apple Silicon 用户暂用 <span class="mono">darwin-x64</span>（Rosetta）。</p>
+
+  <footer>
+    <span>Kafka Manager · 0.6.14 · 2026-12-07</span>
+    <span>PR #661 · Release v0.6.14 · 源码 github.com/guoba1/dbx-kafka-manager</span>
+  </footer>
+
+</div>
+</body>
+</html>
