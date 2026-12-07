@@ -51,7 +51,9 @@ DBX 允许插件声明 `context-menu`，但只能在 **Sidebar Tree 的连接 / 
 
 **做不到的**：DBX 自己的「导入/导出」按钮/工具栏没有对应贡献点，插件无法往那里加行；文件夹节点也不在 `context-menu` 的 `menu` 枚举里（只有 connection / table / routine）。
 
-因此分组级导入/导出放在**插件自己的侧栏**：分组标题悬停出现 ⭳/⭱，分别「导入到本组」「只导出本组」，不依赖 DBX 的文件夹右键。
+入口统一放在连接右键菜单，共四条（导入 kafka-manager / 导入 kafka offset / 导出 kafka-manager / 导出 kafka offset）；各自对应一个 workbench id。**插件界面里不放导入导出按钮**（用户 0.6.11 明确要求）。
+
+导入弹窗的文件选择器是 `multiple`，一次可选多个文件：每个文件独立解析（自动识别格式）后合并、去重。
 
 ## 0.65 链接（集群）数据与格式
 

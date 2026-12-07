@@ -141,8 +141,10 @@ function check(label, condition, detail) {
   check("group export filters by group", groupExport.links.length === 2, groupExport.links.length);
   check("group export filename", window.exportFileName("kafka-manager", "group:导入分组").includes("导入分组"));
 
-  const groupButtons = window.document.querySelectorAll('[data-action="import-into-group"]');
-  check("group import buttons rendered", groupButtons.length >= 1, groupButtons.length);
+  check("no import/export icons in the shelf header", !window.document.getElementById("btn-import-links") && !window.document.getElementById("btn-export-links"));
+
+  const merged = window.parseImportSources([JSON.stringify([{ name: "A", host: "a:9092" }]), JSON.stringify([{ name: "B", host: "b:9092" }])], "kafka-manager");
+  check("multi-file merge", merged.files === 2 && merged.links.length === 2, merged);
 
   window.importLinksModal(null, "导入分组");
   await wait(60);
@@ -178,6 +180,8 @@ function check(label, condition, detail) {
   check("preset: kafka-manager menu", window.importPresetFromContribution("com.guoba.kafka-manager.import.manager") === "kafka-manager");
   check("preset: kafka-offset menu", window.importPresetFromContribution("com.guoba.kafka-manager.import.offset") === "kafka-offset");
   check("preset: normal workbench", window.importPresetFromContribution("com.guoba.kafka-manager.workbench") === null);
+  check("export preset: kafka-manager", window.exportPresetFromContribution("com.guoba.kafka-manager.export.manager") === "kafka-manager");
+  check("export preset: kafka-offset", window.exportPresetFromContribution("com.guoba.kafka-manager.export.offset") === "kafka-offset");
 
   // Launching the import workbench directly must open the dialog on its format.
   const tplOffset = template.replace(
@@ -190,6 +194,17 @@ function check(label, condition, detail) {
   check("menu entry opens import dialog", !!offsetFormat);
   check("menu entry preselects its format", offsetFormat && offsetFormat.value === "kafka-offset", offsetFormat && offsetFormat.value);
   domOffset.window.close();
+
+  const tplExport = template.replace(
+    'contributionId: "com.guoba.kafka-manager.workbench"',
+    'contributionId: "com.guoba.kafka-manager.export.offset"',
+  );
+  const domExport = new JSDOM(tplExport, { runScripts: "dangerously", virtualConsole, pretendToBeVisual: true, url: "http://localhost/" });
+  await wait(700);
+  const exportFormat = domExport.window.document.getElementById("exp-format");
+  check("export menu opens export dialog", !!exportFormat);
+  check("export menu preselects its format", exportFormat && exportFormat.value === "kafka-offset", exportFormat && exportFormat.value);
+  domExport.window.close();
 
   console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
   window.close();

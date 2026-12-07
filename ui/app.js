@@ -1376,6 +1376,20 @@ function parseKafkaOffsetLinks(text) {
   return { format: 'kafka-offset', groups: [], links };
 }
 
+// Multiple files at once: each one is parsed on its own (the format may be
+// auto-detected per file) and the results are merged before de-duplication.
+function parseImportSources(texts, format) {
+  const links = [];
+  let files = 0;
+  texts.forEach((text) => {
+    if (!String(text || '').trim()) return;
+    files++;
+    const parsed = parseLinkImport(text, format);
+    links.push(...parsed.links);
+  });
+  return { links, files };
+}
+
 function parseLinkImport(text, format) {
   const raw = String(text || '').trim();
   if (!raw) throw new Error('没有可导入的内容');
@@ -1586,7 +1600,7 @@ function renderLinks() {
   }
 
   if (!state.links.length) {
-    parts.push('<div class="link-empty">还没有链接。点右上角 ⭳ 导入，或新建一条。</div>');
+    parts.push('<div class="link-empty">还没有链接。右键任意 Kafka 连接 →「导入 kafka-manager / 导入 kafka offset」，或点下方新建。</div>');
   } else {
     allLinkGroups().forEach((group) => {
       const rows = state.links
@@ -1597,10 +1611,6 @@ function renderLinks() {
       parts.push(`<div class="link-group${collapsed ? ' is-collapsed' : ''}">
       <div class="link-group-head" data-action="toggle-link-group" data-group="${esc(group)}">
         <span class="caret">▾</span><span class="label">${esc(group)}</span><span class="count">${rows.length}</span>
-        <span class="group-actions">
-          <span class="mini" data-action="import-into-group" data-group="${esc(group)}" title="导入到「${esc(group)}」">${icon('import', 11)}</span>
-          <span class="mini" data-action="export-group" data-group="${esc(group)}" title="导出「${esc(group)}」">${icon('export', 11)}</span>
-        </span>
       </div>
       <div class="link-rows">${rows.map((item) => `
         <div class="link-row${state.activeId === linkConnId(item) ? ' is-active' : ''}" data-action="open-link" data-id="${esc(item.id)}" title="${esc(item.host)}${item.url ? `\n${esc(item.url)}` : ''}">
@@ -1714,6 +1724,13 @@ function importPresetFromContribution(contributionId) {
   return null;
 }
 
+function exportPresetFromContribution(contributionId) {
+  const id = String(contributionId || '');
+  if (id.endsWith('.export.manager')) return 'kafka-manager';
+  if (id.endsWith('.export.offset')) return 'kafka-offset';
+  return null;
+}
+
 function importLinksModal(preset, presetGroup) {
   const groups = allLinkGroups();
   if (presetGroup && !groups.includes(presetGroup)) groups.push(presetGroup);
@@ -1733,7 +1750,7 @@ function importLinksModal(preset, presetGroup) {
       </select>
     </label>
     <label id="imp-new-row" hidden>新分组名称<input class="field" id="imp-new" placeholder="例如：生产环境" /></label>
-    <label>选择文件<input class="field" id="imp-file" type="file" accept=".json,.xml,.txt,application/json,text/xml" /></label>
+    <label>选择文件（可多选）<input class="field" id="imp-file" type="file" multiple accept=".json,.xml,.txt,application/json,text/xml" /></label>
     <label>或粘贴内容<textarea class="field" id="imp-text" placeholder="kafka-manager JSON 或 kafka offset XML"></textarea></label>
     <div class="hint">兼容 Offset Explorer「导出连接」生成的 XML；导入的链接会全部放在所选分组下面，名称与地址都相同的条目会跳过。</div>
   `, [
@@ -1745,15 +1762,16 @@ function importLinksModal(preset, presetGroup) {
           const pick = el('imp-group').value;
           const group = pick === '__new__' ? el('imp-new').value.trim() : pick;
           if (!group) return toast('请填写分组名称', 'error');
-          let text = el('imp-text').value;
-          const file = el('imp-file').files && el('imp-file').files[0];
-          if (file) text = await file.text();
-          if (!String(text || '').trim()) return toast('请选择文件或粘贴内容', 'error');
-          const parsed = parseLinkImport(text, format);
-          if (!parsed.links.length) return toast('没有解析到链接，检查格式是否正确', 'error');
-          const result = addImportedLinks(parsed.links, group);
+          const picked = [...((el('imp-file').files) || [])];
+          const texts = picked.length
+            ? await Promise.all(picked.map((file) => file.text()))
+            : [el('imp-text').value];
+          const combined = parseImportSources(texts, format);
+          if (!combined.links.length) return toast('没有解析到链接，检查格式是否正确', 'error');
+          const result = addImportedLinks(combined.links, group);
           closeModal();
-          toast(`已导入 ${result.added} 条到「${group}」${result.skipped ? `，跳过 ${result.skipped} 条重复` : ''}`);
+          const source = picked.length ? `从 ${combined.files} 个文件` : '';
+          toast(`已${source}导入 ${result.added} 条到「${group}」${result.skipped ? `，跳过 ${result.skipped} 条重复` : ''}`);
         } catch (error) {
           toast(error.message || '导入失败', 'error');
         }
@@ -1788,14 +1806,15 @@ function exportFileName(format, scope) {
     : `kafka-manager-links${group}-${stamp}.json`;
 }
 
-function exportLinksModal(presetGroup) {
+function exportLinksModal(presetGroup, presetFormat) {
   const favorites = state.links.filter((item) => item.favorite).length;
+  const preset = (value) => (value === presetFormat ? ' selected' : '');
   const groups = allLinkGroups().filter((group) => state.links.some((item) => (item.group || LINK_DEFAULT_GROUP) === group));
   openModal('导出链接', `
     <label>格式
       <select class="field" id="exp-format">
-        <option value="kafka-manager">kafka-manager（JSON，含名称 / URL / 主机 / 收藏 / 分组）</option>
-        <option value="kafka-offset">kafka offset（XML）</option>
+        <option value="kafka-manager"${preset('kafka-manager')}>kafka-manager（JSON，含名称 / URL / 主机 / 收藏 / 分组）</option>
+        <option value="kafka-offset"${preset('kafka-offset')}>kafka offset（XML）</option>
       </select>
     </label>
     <label>范围
@@ -1867,12 +1886,6 @@ document.addEventListener('click', async (event) => {
       toast(link.favorite ? '已收藏' : '已取消收藏');
       break;
     }
-    case 'import-into-group':
-      importLinksModal(null, target.dataset.group);
-      break;
-    case 'export-group':
-      exportLinksModal(target.dataset.group);
-      break;
     case 'toggle-link-group': {
       const group = target.dataset.group;
       if (state.linkGroupsCollapsed.has(group)) state.linkGroupsCollapsed.delete(group);
@@ -1888,12 +1901,6 @@ document.addEventListener('click', async (event) => {
     }
     case 'new-link':
       await openLinkModal(null);
-      break;
-    case 'import-links':
-      importLinksModal();
-      break;
-    case 'export-links':
-      exportLinksModal();
       break;
     case 'toggle-favorite': {
       event.stopPropagation();
@@ -2055,8 +2062,6 @@ el('btn-reload').addEventListener('click', async () => {
 
 (async function boot() {
   await dbx.ready;
-  el('btn-import-links').innerHTML = icon('import', 13);
-  el('btn-export-links').innerHTML = icon('export', 13);
   const theme = dbx.theme || {};
   document.documentElement.dataset.appearance = theme.appearance || 'light';
   window.addEventListener('dbx-plugin-env', (event) => {
@@ -2131,6 +2136,10 @@ el('btn-reload').addEventListener('click', async () => {
   const importPreset = importPresetFromContribution(dbx.contributionId);
   if (importPreset) {
     setTimeout(() => importLinksModal(importPreset), 150);
+  }
+  const exportPreset = exportPresetFromContribution(dbx.contributionId);
+  if (exportPreset) {
+    setTimeout(() => exportLinksModal(null, exportPreset), 150);
   }
 
   if (dbx.onContext) {

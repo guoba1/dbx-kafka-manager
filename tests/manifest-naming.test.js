@@ -57,7 +57,7 @@ check("backend pluginVersion matches manifest", () => {
 check("context menus point at real workbenches", () => {
   const workbenches = new Set(manifest.contributions.filter((item) => item.type === "workbench").map((item) => item.id));
   const menus = manifest.contributions.filter((item) => item.type === "context-menu");
-  assert.ok(menus.length >= 2, "expected the two import menu items");
+  assert.ok(menus.length >= 4, "expected import and export menu items");
   menus.forEach((menu) => {
     assert.strictEqual(menu.menu, "connection");
     assert.strictEqual(menu.action.type, "open-workbench");
@@ -66,7 +66,7 @@ check("context menus point at real workbenches", () => {
 });
 check("functional labels stay unversioned", () => {
   manifest.contributions
-    .filter((item) => item.type === "context-menu" || item.id.includes(".import."))
+    .filter((item) => item.type === "context-menu" || /\.(import|export)\./.test(item.id))
     .forEach((item) => assert.ok(!item.label.startsWith("kafka-Manager-"), `${item.id}: ${item.label}`));
 });
 check("plugin id prefix is com.guoba", () => {

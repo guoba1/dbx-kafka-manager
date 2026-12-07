@@ -138,23 +138,6 @@ body.is-resizing-v { cursor: row-resize; user-select: none; }
 }
 .link-group-head:hover { background: var(--km-row-hover); }
 .link-group-head .count { margin-left: auto; font-weight: 600; }
-.link-group-head .group-actions {
-  display: inline-flex;
-  gap: 1px;
-  margin-left: 2px;
-  opacity: 0;
-  transition: opacity .1s ease;
-}
-.link-group-head:hover .group-actions { opacity: 1; }
-.link-group-head .mini {
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  color: var(--km-text-muted);
-}
-.link-group-head .mini:hover { background: var(--km-card); color: var(--km-accent-strong); }
 .link-group-head .caret { font-size: 9px; transition: transform .12s ease; }
 .link-group.is-collapsed .caret { transform: rotate(-90deg); }
 .link-group.is-collapsed .link-rows { display: none; }
