@@ -30,6 +30,17 @@ workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡
 - 列表里的行数据**不要写进 `data-*` 再回读**：属性会实体解码，等价于原文回灌。用 `data-index` + 数组下标取回（如 `group-lag`）
 - 消息体、key、header 一律走 `esc()`；`setHeader()` 只有显式传 `titleHtml` 时才注入 HTML
 
+## 0.7 改了前端就必须重新打包
+
+`ui/app.js`、`ui/styles.css`、`ui/index.html` 的哈希都在包内 `checksums.json` 里。**任何前端改动（哪怕一行）都不能只改 Release 上的文件或只改候选哈希**，必须：
+
+1. 递增版本（manifest + backend 两处）
+2. 重新 `package`（CI 会重新生成四个平台）
+3. 新 tag + 新 Release
+4. 重新生成候选文件（sha256/size 全变）
+
+审核方会逐包比对 `checksums.json` 与解包内容，改了不重打包会被打回。
+
 ## 1. 改版本号（两处必须同步）
 
 ```bash
