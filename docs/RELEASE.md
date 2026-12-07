@@ -93,7 +93,14 @@ python tools/bump-version.py 0.6.7
 ```bash
 npx @dbx-app/plugin-cli package .
 # dist/com.guoba.kafka-manager-<ver>-windows-x64.dbxp (+ .artifact.json)
+
+# 必须：把新包复制到 DBX 安装目录，那里永远放当前要装的版本
+tools/copy-to-dbx.sh
+# copied: com.guoba.kafka-manager-<ver>-windows-x64.dbxp
+#     to: D:/application/DBX
 ```
+
+> 这是用户的硬性要求：**每次升级版本号后都要往 `D://application//DBX` 拷一份**。脚本按 mtime 取 `dist/` 里最新的 windows 包，目标目录可用 `DBX_PLUGIN_DIR` 覆盖。
 
 装到本地 DBX，至少确认：能连上集群、能翻页、收藏/列宽等交互正常。
 
