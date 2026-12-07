@@ -30,6 +30,27 @@ workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡
 - 列表里的行数据**不要写进 `data-*` 再回读**：属性会实体解码，等价于原文回灌。用 `data-index` + 数组下标取回（如 `group-lag`）
 - 消息体、key、header 一律走 `esc()`；`setHeader()` 只有显式传 `titleHtml` 时才注入 HTML
 
+## 0.64 DBX 菜单入口（context-menu）
+
+DBX 允许插件声明 `context-menu`，但只能在 **Sidebar Tree 的连接 / table / routine 右键菜单** 里加项：
+
+```json
+{ "type": "context-menu", "id": "...menu.import-offset", "label": "导入 kafka offset",
+  "menu": "connection",
+  "action": { "type": "open-workbench", "workbench": "...import.offset" } }
+```
+
+两个限制决定了实现方式：
+
+1. `action` 只能 `{type:"open-workbench", workbench}`，**不能带参数**（schema `additionalProperties:false`）。
+2. workbench 贡献点只是元数据，所有 workbench 共用 `entrypoints.ui.entry`。
+
+所以「导入 kafka-manager」和「导入 kafka offset」各注册一个 workbench id（`...import.manager` / `...import.offset`），UI 在 boot 时读 `dbx.contributionId` 判断用哪种格式预选。
+
+`bump-version.py` 只给 `connection-provider` 和主 workbench 的 label 加版本号，右键菜单与导入工作台保持功能名，否则菜单会变成 `kafka-Manager-x.y.z`。
+
+**做不到的**：DBX 自己的「导入/导出」按钮/工具栏没有对应贡献点，插件无法往那里加行；只能加右键菜单项。
+
 ## 0.65 链接（集群）数据与格式
 
 侧栏「链接」是插件自己的集群清单，**不写 DBX 连接**。改动这里不需要动后端，但属于 `ui/` 变更，照样要重打包。

@@ -158,6 +158,23 @@ function check(label, condition, detail) {
   check("switch sends the link host", sent && sent.connection && sent.connection.host === "10.0.0.11:9092", sent && sent.connection);
   check("switch sends no DBX connection id", sent && sent.connectionId && String(sent.connectionId).startsWith("link:"), sent && sent.connectionId);
 
+  // ---- context-menu entry points -----------------------------------------
+  check("preset: kafka-manager menu", window.importPresetFromContribution("com.guoba.kafka-manager.import.manager") === "kafka-manager");
+  check("preset: kafka-offset menu", window.importPresetFromContribution("com.guoba.kafka-manager.import.offset") === "kafka-offset");
+  check("preset: normal workbench", window.importPresetFromContribution("com.guoba.kafka-manager.workbench") === null);
+
+  // Launching the import workbench directly must open the dialog on its format.
+  const tplOffset = template.replace(
+    'contributionId: "com.guoba.kafka-manager.workbench"',
+    'contributionId: "com.guoba.kafka-manager.import.offset"',
+  );
+  const domOffset = new JSDOM(tplOffset, { runScripts: "dangerously", virtualConsole, pretendToBeVisual: true, url: "http://localhost/" });
+  await wait(700);
+  const offsetFormat = domOffset.window.document.getElementById("imp-format");
+  check("menu entry opens import dialog", !!offsetFormat);
+  check("menu entry preselects its format", offsetFormat && offsetFormat.value === "kafka-offset", offsetFormat && offsetFormat.value);
+  domOffset.window.close();
+
   console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
   window.close();
   process.exit(failures ? 1 : 0);

@@ -35,16 +35,26 @@ def main() -> int:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     manifest["version"] = version
     manifest["name"] = display
+
+    # Only the entry points that represent the plugin itself carry the version.
+    # Context-menu items and the two import workbenches keep functional names,
+    # otherwise the right-click menu would read "kafka-Manager-0.6.9".
+    plugin_id = manifest["id"]
+    versioned_ids = {f"{plugin_id}.workbench"}
+
+    def carries_version(contribution: dict) -> bool:
+        return contribution.get("type") == "connection-provider" or contribution.get("id") in versioned_ids
+
     for contribution in manifest.get("contributions", []):
-        if "label" in contribution:
+        if "label" in contribution and carries_version(contribution):
             contribution["label"] = display
 
     localizations = manifest.get("localizations") or {}
     for entry in localizations.values():
         if "name" in entry:
             entry["name"] = display
-        for contribution in (entry.get("contributions") or {}).values():
-            if "label" in contribution:
+        for contribution_id, contribution in (entry.get("contributions") or {}).items():
+            if "label" in contribution and contribution_id in versioned_ids | {f"{plugin_id}.connection"}:
                 contribution["label"] = display
 
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -1700,14 +1700,25 @@ function deleteLinkModal(link) {
   ]);
 }
 
-function importLinksModal() {
+// The connection context menu opens one of two extra workbench ids (the host
+// cannot pass arguments, only the workbench reference), so the id decides which
+// import format the dialog starts on.
+function importPresetFromContribution(contributionId) {
+  const id = String(contributionId || '');
+  if (id.endsWith('.import.manager')) return 'kafka-manager';
+  if (id.endsWith('.import.offset')) return 'kafka-offset';
+  return null;
+}
+
+function importLinksModal(preset) {
   const groups = allLinkGroups();
+  const selected = (value) => (value === preset ? ' selected' : '');
   openModal('导入链接', `
     <label>格式
       <select class="field" id="imp-format">
-        <option value="auto">自动识别（按内容判断）</option>
-        <option value="kafka-manager">kafka-manager（JSON）</option>
-        <option value="kafka-offset">kafka offset（XML）</option>
+        <option value="auto"${selected('auto')}>自动识别（按内容判断）</option>
+        <option value="kafka-manager"${selected('kafka-manager')}>kafka-manager（JSON）</option>
+        <option value="kafka-offset"${selected('kafka-offset')}>kafka offset（XML）</option>
       </select>
     </label>
     <label>导入到分组
@@ -2086,6 +2097,13 @@ el('btn-reload').addEventListener('click', async () => {
     mergeLinkConnections();
     renderLinks();
   });
+
+  // Opening the workbench from the connection context menu means "start an
+  // import"; paint the shelf first so the dialog has context behind it.
+  const importPreset = importPresetFromContribution(dbx.contributionId);
+  if (importPreset) {
+    setTimeout(() => importLinksModal(importPreset), 150);
+  }
 
   if (dbx.onContext) {
     dbx.onContext(async (context) => {

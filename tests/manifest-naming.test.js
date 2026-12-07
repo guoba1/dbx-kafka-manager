@@ -38,14 +38,36 @@ check("workbench label carries the version", () => {
 check("zh-CN localization stays in sync", () => {
   const zh = manifest.localizations["zh-CN"];
   assert.strictEqual(zh.name, expected);
+  const versionedIds = new Set([`${manifest.id}.workbench`]);
   Object.entries(zh.contributions).forEach(([id, contribution]) => {
-    if (contribution.label) assert.strictEqual(contribution.label, expected, id);
+    if (!contribution.label) return;
+    const base = manifest.contributions.find((item) => item.id === id);
+    assert.ok(base, `localized contribution ${id} does not exist in the manifest`);
+    // Entry points carry the version; context menus and import workbenches keep
+    // their functional labels and must simply match the base manifest.
+    const carriesVersion = base.type === "connection-provider" || versionedIds.has(base.id);
+    assert.strictEqual(contribution.label, carriesVersion ? expected : base.label, id);
   });
 });
 check("backend pluginVersion matches manifest", () => {
   const match = backend.match(/pluginVersion = "([^"]+)"/);
   assert.ok(match, "pluginVersion not found in backend/main.go");
   assert.strictEqual(match[1], manifest.version);
+});
+check("context menus point at real workbenches", () => {
+  const workbenches = new Set(manifest.contributions.filter((item) => item.type === "workbench").map((item) => item.id));
+  const menus = manifest.contributions.filter((item) => item.type === "context-menu");
+  assert.ok(menus.length >= 2, "expected the two import menu items");
+  menus.forEach((menu) => {
+    assert.strictEqual(menu.menu, "connection");
+    assert.strictEqual(menu.action.type, "open-workbench");
+    assert.ok(workbenches.has(menu.action.workbench), `${menu.id} -> ${menu.action.workbench}`);
+  });
+});
+check("functional labels stay unversioned", () => {
+  manifest.contributions
+    .filter((item) => item.type === "context-menu" || item.id.includes(".import."))
+    .forEach((item) => assert.ok(!item.label.startsWith("kafka-Manager-"), `${item.id}: ${item.label}`));
 });
 check("plugin id prefix is com.guoba", () => {
   assert.ok(manifest.id.startsWith("com.guoba."), manifest.id);
