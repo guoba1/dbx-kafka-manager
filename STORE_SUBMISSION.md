@@ -1,13 +1,12 @@
 # 上架到 DBX 官方商店（t8y2/dbx-store）
 
-> **状态（2026-12-07）**：审核通过技术核验，按意见修正后重新提交 0.6.5（publisher 统一为 `guoba`、修复消费组名 XSS）。
+> **状态（2026-12-07）**：
 >
-> - 源码仓库：https://github.com/guoba1/dbx-kafka-manager
-> - Release v0.6.5：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
-> - 上架 PR：https://github.com/t8y2/dbx-store/pull/651（标题 `Add Kafka Manager 0.6.5`）
->
-> CI 在签名前会一直保持红色（`open candidate(s) awaiting DBX Store signing`），这是官方设计，不是失败。
-> `darwin-arm64` 因为 macOS arm64 runner 排队太久，下个版本补。
+> - `0.6.5` 已由维护者合并并签名（PR #651，merged），商店可安装。
+> - `0.6.14` 更新已提交：https://github.com/t8y2/dbx-store/pull/661（标题 `Update Kafka Manager to 0.6.14`，1 file）
+> - 该 PR 的 Validate catalog 目前是 `open candidate(s) awaiting DBX Store signing`，属官方设计，签名后转绿。
+> - Release v0.6.14：linux-x64 / linux-arm64 / windows-x64 / darwin-x64 四个未签名包 + `release-candidates.json`
+> - `darwin-arm64` 免费跑者排队过久，暂缺；Apple Silicon 走 `darwin-x64`（Rosetta）。
 
 已经准备好的材料：
 
