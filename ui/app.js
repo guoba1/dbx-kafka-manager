@@ -1451,8 +1451,8 @@ ${groupBlock}
 `;
 }
 
-function buildLinkExport(format, onlyFavorites) {
-  const links = onlyFavorites ? state.links.filter((item) => item.favorite) : state.links;
+function buildLinkExport(format, scope) {
+  const links = exportLinksFor(scope);
   if (format === 'kafka-offset') return buildKafkaOffsetXml(links);
   return `${JSON.stringify({
     format: 'kafka-manager',
@@ -1597,6 +1597,10 @@ function renderLinks() {
       parts.push(`<div class="link-group${collapsed ? ' is-collapsed' : ''}">
       <div class="link-group-head" data-action="toggle-link-group" data-group="${esc(group)}">
         <span class="caret">▾</span><span class="label">${esc(group)}</span><span class="count">${rows.length}</span>
+        <span class="group-actions">
+          <span class="mini" data-action="import-into-group" data-group="${esc(group)}" title="导入到「${esc(group)}」">${icon('import', 11)}</span>
+          <span class="mini" data-action="export-group" data-group="${esc(group)}" title="导出「${esc(group)}」">${icon('export', 11)}</span>
+        </span>
       </div>
       <div class="link-rows">${rows.map((item) => `
         <div class="link-row${state.activeId === linkConnId(item) ? ' is-active' : ''}" data-action="open-link" data-id="${esc(item.id)}" title="${esc(item.host)}${item.url ? `\n${esc(item.url)}` : ''}">
@@ -1710,8 +1714,9 @@ function importPresetFromContribution(contributionId) {
   return null;
 }
 
-function importLinksModal(preset) {
+function importLinksModal(preset, presetGroup) {
   const groups = allLinkGroups();
+  if (presetGroup && !groups.includes(presetGroup)) groups.push(presetGroup);
   const selected = (value) => (value === preset ? ' selected' : '');
   openModal('导入链接', `
     <label>格式
@@ -1723,7 +1728,7 @@ function importLinksModal(preset) {
     </label>
     <label>导入到分组
       <select class="field" id="imp-group">
-        ${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}
+        ${groups.map((group) => `<option value="${esc(group)}"${group === presetGroup ? ' selected' : ''}>${esc(group)}</option>`).join('')}
         <option value="__new__">＋ 新建分组…</option>
       </select>
     </label>
@@ -1761,18 +1766,31 @@ function importLinksModal(preset) {
 }
 
 function exportContent(format, scope) {
-  return buildLinkExport(format, scope === 'fav');
+  return buildLinkExport(format, scope);
 }
 
-function exportFileName(format) {
+function exportLinksFor(scope) {
+  if (scope === true || scope === 'fav') return state.links.filter((item) => item.favorite);
+  if (typeof scope === 'string' && scope.startsWith('group:')) {
+    const name = scope.slice('group:'.length);
+    return state.links.filter((item) => (item.group || LINK_DEFAULT_GROUP) === name);
+  }
+  return state.links;
+}
+
+function exportFileName(format, scope) {
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const group = typeof scope === 'string' && scope.startsWith('group:')
+    ? `-${scope.slice('group:'.length).replace(/[^\w\u4e00-\u9fa5-]+/g, '_')}`
+    : '';
   return format === 'kafka-offset'
-    ? `kafka-offset-links-${stamp}.xml`
-    : `kafka-manager-links-${stamp}.json`;
+    ? `kafka-offset-links${group}-${stamp}.xml`
+    : `kafka-manager-links${group}-${stamp}.json`;
 }
 
-function exportLinksModal() {
+function exportLinksModal(presetGroup) {
   const favorites = state.links.filter((item) => item.favorite).length;
+  const groups = allLinkGroups().filter((group) => state.links.some((item) => (item.group || LINK_DEFAULT_GROUP) === group));
   openModal('导出链接', `
     <label>格式
       <select class="field" id="exp-format">
@@ -1782,8 +1800,12 @@ function exportLinksModal() {
     </label>
     <label>范围
       <select class="field" id="exp-scope">
-        <option value="all">全部（${state.links.length} 条）</option>
+        <option value="all"${!presetGroup ? ' selected' : ''}>全部（${state.links.length} 条）</option>
         <option value="fav">仅收藏（${favorites} 条）</option>
+        ${groups.map((group) => {
+          const count = state.links.filter((item) => (item.group || LINK_DEFAULT_GROUP) === group).length;
+          return `<option value="group:${esc(group)}"${group === presetGroup ? ' selected' : ''}>分组：${esc(group)}（${count} 条）</option>`;
+        }).join('')}
       </select>
     </label>
     <div class="hint">kafka offset 与 Offset Explorer 的导出文件结构一致，但该格式没有 URL / 收藏字段；需要完整迁移请用 kafka-manager 格式。</div>
@@ -1805,7 +1827,7 @@ function exportLinksModal() {
         const format = el('exp-format').value;
         const scope = el('exp-scope').value;
         const content = exportContent(format, scope);
-        const filename = exportFileName(format);
+        const filename = exportFileName(format, scope);
         const ok = downloadText(filename, content, format === 'kafka-offset' ? 'application/xml' : 'application/json');
         closeModal();
         toast(ok ? `已导出 ${filename}` : '浏览器拦截了下载，请用「复制内容」', ok ? undefined : 'error');
@@ -1845,6 +1867,12 @@ document.addEventListener('click', async (event) => {
       toast(link.favorite ? '已收藏' : '已取消收藏');
       break;
     }
+    case 'import-into-group':
+      importLinksModal(null, target.dataset.group);
+      break;
+    case 'export-group':
+      exportLinksModal(target.dataset.group);
+      break;
     case 'toggle-link-group': {
       const group = target.dataset.group;
       if (state.linkGroupsCollapsed.has(group)) state.linkGroupsCollapsed.delete(group);

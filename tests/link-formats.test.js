@@ -136,6 +136,22 @@ function check(label, condition, detail) {
   const onlyFav = JSON.parse(window.buildLinkExport("kafka-manager", true));
   check("favourite scope filters", onlyFav.links.length === 1 && onlyFav.links[0].favorite === true, onlyFav.links.length);
 
+  // ---- per-group import / export ------------------------------------------
+  const groupExport = JSON.parse(window.buildLinkExport("kafka-manager", "group:导入分组"));
+  check("group export filters by group", groupExport.links.length === 2, groupExport.links.length);
+  check("group export filename", window.exportFileName("kafka-manager", "group:导入分组").includes("导入分组"));
+
+  const groupButtons = window.document.querySelectorAll('[data-action="import-into-group"]');
+  check("group import buttons rendered", groupButtons.length >= 1, groupButtons.length);
+
+  window.importLinksModal(null, "导入分组");
+  await wait(60);
+  check("import preselects the group", window.document.getElementById("imp-group").value === "导入分组");
+  window.closeModal();
+  window.exportLinksModal("导入分组");
+  check("export preselects the group", window.document.getElementById("exp-scope").value === "group:导入分组");
+  window.closeModal();
+
   const xmlOut = window.buildLinkExport("kafka-offset", false);
   check("xml export uses <connections>", xmlOut.includes("<connections>") && xmlOut.includes("</connections>"));
   check("xml export uses oe attributes", xmlOut.includes('<connection bootstrap_servers="10.0.0.11:9092"'));

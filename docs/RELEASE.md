@@ -49,7 +49,9 @@ DBX 允许插件声明 `context-menu`，但只能在 **Sidebar Tree 的连接 / 
 
 `bump-version.py` 只给 `connection-provider` 和主 workbench 的 label 加版本号，右键菜单与导入工作台保持功能名，否则菜单会变成 `kafka-Manager-x.y.z`。
 
-**做不到的**：DBX 自己的「导入/导出」按钮/工具栏没有对应贡献点，插件无法往那里加行；只能加右键菜单项。
+**做不到的**：DBX 自己的「导入/导出」按钮/工具栏没有对应贡献点，插件无法往那里加行；文件夹节点也不在 `context-menu` 的 `menu` 枚举里（只有 connection / table / routine）。
+
+因此分组级导入/导出放在**插件自己的侧栏**：分组标题悬停出现 ⭳/⭱，分别「导入到本组」「只导出本组」，不依赖 DBX 的文件夹右键。
 
 ## 0.65 链接（集群）数据与格式
 
