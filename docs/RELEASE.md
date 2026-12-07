@@ -30,6 +30,29 @@ workbench 的 CSP 是 `script-src 'unsafe-inline'`，`connect-src 'none'` 只挡
 - 列表里的行数据**不要写进 `data-*` 再回读**：属性会实体解码，等价于原文回灌。用 `data-index` + 数组下标取回（如 `group-lag`）
 - 消息体、key、header 一律走 `esc()`；`setHeader()` 只有显式传 `titleHtml` 时才注入 HTML
 
+## 0.65 链接（集群）数据与格式
+
+侧栏「链接」是插件自己的集群清单，**不写 DBX 连接**。改动这里不需要动后端，但属于 `ui/` 变更，照样要重打包。
+
+存储：`localStorage['km:links']` + 插件存储键 `links`，结构 `{v:1, groups:[string], links:[{id,name,host,url,favorite,group,createdAt}]}`。
+打开一条链接时，前端把它合成 `{id: "link:<id>", host, config:{bootstrap_servers}}` 传给后端，后端只认地址，不需要 DBX 连接 id。
+
+两种交换格式（`ui/app.js` 的 `parseLinkImport` / `buildLinkExport`）：
+
+```json
+{ "format": "kafka-manager", "version": 1, "groups": ["生产环境"],
+  "links": [{ "name": "uat-正式", "url": "http://cmak:9000", "host": "10.0.0.11:9092", "favorite": true, "group": "生产环境" }] }
+```
+
+```xml
+<offsetExplorer version="1"><clusters>
+  <cluster><name>uat-正式</name><bootstrapServers>10.0.0.11:9092</bootstrapServers>
+    <url>http://cmak:9000</url><group>生产环境</group><favorite>true</favorite></cluster>
+</clusters></offsetExplorer>
+```
+
+解析是宽容的：Offset Explorer 各版本的标签名不一致，所以会把 `<cluster>` 下所有后代按别名表匹配（`bootstrapServers` / `brokers` / `host` / `zkHost` …），属性与子元素都认；`PLAINTEXT://` 之类前缀会被剥掉。回归测试：`node tests/link-formats.test.js`。
+
 ## 0.7 改了前端就必须重新打包
 
 `ui/app.js`、`ui/styles.css`、`ui/index.html` 的哈希都在包内 `checksums.json` 里。**任何前端改动（哪怕一行）都不能只改 Release 上的文件或只改候选哈希**，必须：

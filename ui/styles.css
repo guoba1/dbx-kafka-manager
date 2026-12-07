@@ -73,7 +73,7 @@ body.is-resizing-v { cursor: row-resize; user-select: none; }
 
 .sidebar {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
   gap: 6px;
   min-height: 0;
   padding: 8px 6px 6px;
@@ -113,6 +113,86 @@ body.is-resizing-v { cursor: row-resize; user-select: none; }
   overflow: auto;
 }
 .fav-list[hidden] { display: none; }
+
+/* ------------------------------------------------------------- links */
+
+.link-list {
+  display: grid;
+  gap: 2px;
+  max-height: 30vh;
+  overflow: auto;
+}
+.link-list[hidden] { display: none; }
+.link-group { display: grid; gap: 1px; }
+.link-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--km-text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.link-group-head:hover { background: var(--km-row-hover); }
+.link-group-head .count { margin-left: auto; font-weight: 600; }
+.link-group-head .caret { font-size: 9px; transition: transform .12s ease; }
+.link-group.is-collapsed .caret { transform: rotate(-90deg); }
+.link-group.is-collapsed .link-rows { display: none; }
+.link-rows { display: grid; gap: 1px; }
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 7px;
+  border-radius: 7px;
+  color: var(--km-text-soft);
+  cursor: pointer;
+}
+.link-row:hover { background: var(--km-row-hover); }
+.link-row.is-active { background: var(--km-accent-weak); color: var(--km-accent-strong); }
+.link-row .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.link-row .host {
+  margin-left: auto;
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--km-text-muted);
+  font-family: var(--km-mono);
+  font-size: 10px;
+}
+.link-row .star { flex: none; display: inline-flex; color: var(--km-text-muted); }
+.link-row .star.is-empty { width: 12px; visibility: hidden; }
+.link-row .star.is-fav { color: #f5b301; }
+.link-row .del {
+  flex: none;
+  opacity: 0;
+  color: var(--km-text-muted);
+  font-size: 10px;
+}
+.link-row:hover .del { opacity: 1; }
+.link-row .del:hover { color: var(--km-danger); }
+.link-empty { padding: 2px 8px 4px; color: var(--km-text-muted); font-size: 11px; line-height: 1.5; }
+.link-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--km-accent-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-add:hover { background: var(--km-row-hover); }
 
 .side-head {
   display: flex;
@@ -763,6 +843,9 @@ table.grid td.actions { white-space: nowrap; text-align: right; }
 }
 .modal-foot .spacer { flex: 1; }
 .modal label { display: grid; gap: 5px; font-weight: 600; color: var(--km-text-soft); }
+/* `display:grid` above outranks the UA rule for [hidden], so keep it explicit. */
+.modal label[hidden] { display: none; }
+.modal .check-row { display: flex; align-items: center; gap: 7px; font-weight: 600; }
 .modal textarea.field {
   height: 130px;
   padding: 8px 10px;

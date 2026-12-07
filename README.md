@@ -51,6 +51,16 @@
 
 点「消费组」只列**提交过这个 topic 位点**的消费组，带分区级 Lag，排查积压不用在几十个组里逐个点。
 
+### 🔗 链接导入 / 导出
+
+把常用的 Kafka 集群收进侧栏：名称、Broker 地址、控制台 URL、收藏标记，按分组归档；点一条就切换当前查询的集群，不用回 DBX 重新开标签页。
+
+- 导入支持 **kafka-manager（JSON）** 与 **kafka offset（Offset Explorer XML）**，落地时可新建或选择分组，导入的条目全部归到该分组；名称与地址都相同的条目自动跳过
+- 导出同样两种格式；`kafka-manager` 会带上 **名称 / URL / 主机 / 收藏 / 分组**，换机器或换人时可直接迁移
+- 链接存在插件自己的存储里，不依赖 DBX 连接；导入后立刻能在侧栏点开
+
+![链接与分组](docs/screenshots/links.png)
+
 ### 🧰 其它
 
 - 主题详情：分区的 Leader / 副本 / ISR / 起止偏移 / 消息数
@@ -89,6 +99,9 @@ dbx-kafka-manager/
 │   ├── index.html
 │   ├── styles.css
 │   └── app.js
+├── tests/                 # 回归测试（jsdom）
+│   ├── group-name-xss.js
+│   └── link-formats.test.js
 └── backend/               # Go sidecar（JSON-RPC over stdio）
     ├── main.go            # 方法分发、连接注册表、panic 兜底
     ├── kafka.go           # franz-go 客户端、元数据/消息/生产/消费组

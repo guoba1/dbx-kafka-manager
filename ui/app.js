@@ -4,11 +4,18 @@
 const dbx = window.dbxPlugin;
 
 const FAV_SCHEMA = 2;
+const LINK_SCHEMA = 1;
+const LINK_DEFAULT_GROUP = '默认分组';
 const MAX_MESSAGES = 10000;
 
 const state = {
   connections: [],
+  dbxConnections: [], // list returned by DBX; links are merged in on top
   activeId: null,
+  links: [], // { id, name, host, url, favorite, group, createdAt }
+  linkGroups: [], // groups kept even when empty
+  linkCollapsed: false,
+  linkGroupsCollapsed: new Set(),
   clusters: new Map(), // id -> { loading, error, loaded, topics: [] }
   filter: '',
   topicFilter: '',
@@ -49,6 +56,8 @@ function icon(name, size = 13) {
     trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.6 8.5h4.8L11 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     copy: '<rect x="5" y="5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 5V3.5A1.5 1.5 0 009 2H3.5A1.5 1.5 0 002 3.5V9a1.5 1.5 0 001.5 1.5H5" fill="none" stroke="currentColor" stroke-width="1.4"/>',
     topic: '<rect x="2" y="3.2" width="12" height="2.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="2" y="10" width="12" height="2.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+    import: '<path d="M8 2.6v7.6M5 7.4L8 10.4l3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 12.6h10.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    export: '<path d="M8 10.2V2.6M5 5.6L8 2.6l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.8 12.6h10.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
   };
   return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true">${paths[name] || ''}</svg>`;
 }
@@ -298,7 +307,8 @@ async function loadConnections() {
       config: context.config || (context.connection && context.connection.config) || {},
     });
   }
-  state.connections = list;
+  state.dbxConnections = list;
+  mergeLinkConnections();
   // The workbench context is authoritative: falling back to "the first saved
   // connection" made two tabs of different clusters share one identity, which
   // is what leaked favourites across clusters.
@@ -1230,6 +1240,520 @@ function saveLayout() {
   }, 400);
 }
 
+/* ------------------------------------------------------- links (clusters) */
+
+// A "link" is a Kafka cluster the user keeps around: name, broker address, an
+// optional console URL and a favourite flag, filed under a group. Links live in
+// plugin storage (not DBX connections) so they can be imported from other Kafka
+// tools and opened without going through the host's connection lifecycle.
+
+function linkConnId(link) {
+  return `link:${link.id}`;
+}
+
+function linkById(id) {
+  return state.links.find((item) => item.id === id) || null;
+}
+
+function newLinkId() {
+  return `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function allLinkGroups() {
+  const set = new Set([LINK_DEFAULT_GROUP, ...state.linkGroups]);
+  state.links.forEach((item) => {
+    if (item.group) set.add(item.group);
+  });
+  return [...set];
+}
+
+function normalizeLinkHost(host) {
+  let value = String(host || '').trim();
+  // Offset Explorer writes "PLAINTEXT://host:9092"; Kafka clients want the
+  // bare address. Multiple brokers can be separated by commas, spaces or ';'.
+  value = value.replace(/^(kafka|ssl|plaintext|sasl_plaintext|sasl_ssl):\/\//i, '');
+  value = value.replace(/\/+$/, '');
+  return value.replace(/[;\s]+/g, ',').replace(/,+/g, ',');
+}
+
+function hostFromUrl(url) {
+  try {
+    return new URL(url).host || '';
+  } catch (error) {
+    return '';
+  }
+}
+
+const normKey = (value) => String(value || '').toLowerCase().replace(/[_\-\s]/g, '');
+
+const LINK_ALIASES = {
+  name: ['name', 'clustername', 'cluster', 'title', 'label', 'alias'],
+  host: ['host', 'hosts', 'brokers', 'bootstrapservers', 'servers', 'address', 'zkhost', 'connectionstring'],
+  url: ['url', 'consoleurl', 'weburl', 'managerurl', 'console'],
+  group: ['group', 'groupname', 'folder', 'category'],
+};
+
+function pickLinkField(map, field) {
+  const aliases = LINK_ALIASES[field] || [];
+  for (const alias of aliases) {
+    const value = map[alias];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'number') return String(value);
+  }
+  return '';
+}
+
+function normalizeLinkEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const map = {};
+  Object.keys(raw).forEach((key) => {
+    map[normKey(key)] = raw[key];
+  });
+
+  const url = pickLinkField(map, 'url');
+  let host = normalizeLinkHost(pickLinkField(map, 'host'));
+  if (!host && url) host = normalizeLinkHost(hostFromUrl(url));
+  if (!host) return null;
+
+  const flag = map.favorite !== undefined ? map.favorite
+    : (map.favourite !== undefined ? map.favourite : map.starred);
+  const favorite = flag === true || flag === 1 || /^(true|1|yes)$/i.test(String(flag || ''));
+
+  return {
+    name: pickLinkField(map, 'name') || host,
+    host,
+    url,
+    favorite,
+    group: pickLinkField(map, 'group'),
+  };
+}
+
+// kafka-manager: our own JSON. Accepts a bare array, or {format, groups, links};
+// `connections` / `clusters` are accepted because other tools use those keys.
+function parseKafkaManagerLinks(text) {
+  const data = JSON.parse(text);
+  const groups = Array.isArray(data && data.groups)
+    ? data.groups.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim())
+    : [];
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data && data.links) ? data.links
+      : Array.isArray(data && data.connections) ? data.connections
+        : Array.isArray(data && data.clusters) ? data.clusters
+          : [];
+  const links = list.map(normalizeLinkEntry).filter(Boolean);
+  return { format: 'kafka-manager', groups, links };
+}
+
+// kafka offset: Offset Explorer keeps clusters as <cluster> entries. Tag names
+// vary between versions, so every descendant is flattened and matched against
+// the alias table instead of hard-coding one schema.
+function parseKafkaOffsetLinks(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (!doc || doc.getElementsByTagName('parsererror').length) {
+    throw new Error('XML 解析失败');
+  }
+  const nodes = [...doc.getElementsByTagName('*')]
+    .filter((node) => /^(cluster|connection|profile)$/i.test(node.localName || node.nodeName));
+  const links = [];
+  const seen = new Set();
+  nodes.forEach((node) => {
+    const fields = {};
+    if (node.attributes) {
+      [...node.attributes].forEach((attr) => { fields[attr.name] = attr.value; });
+    }
+    [...node.getElementsByTagName('*')].forEach((child) => {
+      const key = child.localName || child.nodeName;
+      const value = (child.textContent || '').trim();
+      if (value && fields[key] === undefined) fields[key] = value;
+    });
+    const entry = normalizeLinkEntry(fields);
+    if (!entry) return;
+    const dedupe = `${entry.name}|${entry.host}`;
+    if (seen.has(dedupe)) return;
+    seen.add(dedupe);
+    links.push(entry);
+  });
+  return { format: 'kafka-offset', groups: [], links };
+}
+
+function parseLinkImport(text, format) {
+  const raw = String(text || '').trim();
+  if (!raw) throw new Error('没有可导入的内容');
+  const kind = !format || format === 'auto'
+    ? (raw.startsWith('<') ? 'kafka-offset' : 'kafka-manager')
+    : format;
+  return kind === 'kafka-offset' ? parseKafkaOffsetLinks(raw) : parseKafkaManagerLinks(raw);
+}
+
+function xmlEsc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+  }[c]));
+}
+
+function buildLinkExport(format, onlyFavorites) {
+  const links = onlyFavorites ? state.links.filter((item) => item.favorite) : state.links;
+  if (format === 'kafka-offset') {
+    const body = links.map((item) => [
+      '    <cluster>',
+      `      <name>${xmlEsc(item.name)}</name>`,
+      `      <bootstrapServers>${xmlEsc(item.host)}</bootstrapServers>`,
+      `      <url>${xmlEsc(item.url || '')}</url>`,
+      `      <group>${xmlEsc(item.group || LINK_DEFAULT_GROUP)}</group>`,
+      `      <favorite>${item.favorite ? 'true' : 'false'}</favorite>`,
+      '    </cluster>',
+    ].join('\n')).join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<offsetExplorer version="1">\n  <clusters>\n${body}\n  </clusters>\n</offsetExplorer>\n`;
+  }
+  return `${JSON.stringify({
+    format: 'kafka-manager',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    groups: allLinkGroups(),
+    links: links.map((item) => ({
+      name: item.name,
+      url: item.url || '',
+      host: item.host,
+      favorite: !!item.favorite,
+      group: item.group || LINK_DEFAULT_GROUP,
+    })),
+  }, null, 2)}\n`;
+}
+
+function downloadText(filename, content, mime) {
+  try {
+    const url = URL.createObjectURL(new Blob([content], { type: mime }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+function linkSnapshot() {
+  return { v: LINK_SCHEMA, groups: state.linkGroups, links: state.links };
+}
+
+function persistLinks() {
+  lsSet('km:links', linkSnapshot());
+  if (!dbx.storage) return;
+  dbx.storage.set('links', linkSnapshot()).catch(() => {});
+}
+
+async function loadLinks() {
+  try {
+    const saved = dbx.storage ? await dbx.storage.get('links') : null;
+    if (saved && saved.v === LINK_SCHEMA && Array.isArray(saved.links)) {
+      state.links = saved.links;
+      state.linkGroups = Array.isArray(saved.groups) ? saved.groups : [];
+    }
+  } catch (error) {
+    /* links are best effort; the local cache already painted them */
+  }
+}
+
+// Links become synthetic connections so paramsFor()/connectionById() work the
+// same way as for DBX connections: the backend only needs host + port.
+function mergeLinkConnections() {
+  const base = (state.dbxConnections || []).filter((item) => !String(item.id).startsWith('link:'));
+  const extra = state.links.map((item) => ({
+    id: linkConnId(item),
+    name: item.name,
+    host: item.host,
+    port: 9092,
+    type: 'kafka',
+    config: { bootstrap_servers: item.host },
+    linkId: item.id,
+    url: item.url || '',
+  }));
+  state.connections = [...base, ...extra];
+}
+
+function registerLinkGroup(group) {
+  if (group && !allLinkGroups().includes(group)) state.linkGroups.push(group);
+}
+
+function addImportedLinks(entries, group) {
+  registerLinkGroup(group);
+  let added = 0;
+  let skipped = 0;
+  entries.forEach((entry) => {
+    const name = entry.name || entry.host;
+    const duplicate = state.links.some((item) => item.name === name && item.host === entry.host);
+    if (duplicate) {
+      skipped++;
+      return;
+    }
+    state.links.push({
+      id: newLinkId(),
+      name,
+      host: entry.host,
+      url: entry.url || '',
+      favorite: !!entry.favorite,
+      group,
+      createdAt: Date.now(),
+    });
+    added++;
+  });
+  if (added) {
+    persistLinks();
+    mergeLinkConnections();
+    renderLinks();
+  }
+  return { added, skipped };
+}
+
+function renderLinks() {
+  const count = el('link-count');
+  if (!count) return;
+  count.textContent = String(state.links.length);
+  el('btn-links').classList.toggle('is-collapsed', state.linkCollapsed);
+  const list = el('link-list');
+  if (state.linkCollapsed) {
+    list.hidden = true;
+    return;
+  }
+  list.hidden = false;
+
+  const parts = [];
+  const conns = state.dbxConnections || [];
+  if (conns.length) {
+    parts.push(`<div class="link-group">
+      <div class="link-group-head"><span class="label">DBX 连接</span><span class="count">${conns.length}</span></div>
+      <div class="link-rows">${conns.map((conn) => `
+        <div class="link-row${state.activeId === conn.id ? ' is-active' : ''}" data-action="open-connection" data-id="${esc(conn.id)}" title="${esc(conn.host || conn.name)}">
+          <span class="star is-empty"></span>
+          <span class="name">${esc(conn.name)}</span>
+          <span class="host">${esc(conn.host || '')}</span>
+        </div>`).join('')}</div>
+    </div>`);
+  }
+
+  if (!state.links.length) {
+    parts.push('<div class="link-empty">还没有链接。点右上角 ⭳ 导入，或新建一条。</div>');
+  } else {
+    allLinkGroups().forEach((group) => {
+      const rows = state.links
+        .filter((item) => (item.group || LINK_DEFAULT_GROUP) === group)
+        .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+      if (!rows.length) return;
+      const collapsed = state.linkGroupsCollapsed.has(group);
+      parts.push(`<div class="link-group${collapsed ? ' is-collapsed' : ''}">
+      <div class="link-group-head" data-action="toggle-link-group" data-group="${esc(group)}">
+        <span class="caret">▾</span><span class="label">${esc(group)}</span><span class="count">${rows.length}</span>
+      </div>
+      <div class="link-rows">${rows.map((item) => `
+        <div class="link-row${state.activeId === linkConnId(item) ? ' is-active' : ''}" data-action="open-link" data-id="${esc(item.id)}" title="${esc(item.host)}${item.url ? `\n${esc(item.url)}` : ''}">
+          <span class="star${item.favorite ? ' is-fav' : ''}" data-action="toggle-link-fav" data-id="${esc(item.id)}" title="${item.favorite ? '取消收藏' : '收藏'}">${starIcon(!!item.favorite, 12)}</span>
+          <span class="name">${esc(item.name)}</span>
+          <span class="host">${esc(item.host)}</span>
+          <span class="del" data-action="delete-link" data-id="${esc(item.id)}" title="删除">✕</span>
+        </div>`).join('')}</div>
+    </div>`);
+    });
+  }
+  parts.push('<div class="link-add" data-action="new-link">＋ 新建链接</div>');
+  list.innerHTML = parts.join('');
+}
+
+async function switchCluster(connId) {
+  if (!connId) return;
+  state.activeId = connId;
+  state.fillCancelled = true;
+  state.selected = null;
+  renderLinks();
+  renderFavorites();
+  renderTree();
+  if (!clusterState(connId).loaded) await loadTopics(connId);
+  renderTopicsView(connId);
+  renderLinks();
+  renderTree();
+}
+
+async function openLinkModal(link) {
+  const groups = allLinkGroups();
+  const isNew = !link;
+  const current = link || { name: '', host: '', url: '', favorite: false, group: LINK_DEFAULT_GROUP };
+  openModal(isNew ? '新建链接' : '编辑链接', `
+    <label>名称<input class="field" id="nl-name" value="${esc(current.name)}" placeholder="例如：uat-正式" /></label>
+    <label>Broker 地址<input class="field" id="nl-host" value="${esc(current.host)}" placeholder="10.0.0.11:9092，多个用逗号分隔" /></label>
+    <label>控制台 URL（可选）<input class="field" id="nl-url" value="${esc(current.url)}" placeholder="http://kafka-manager.example.com" /></label>
+    <label>分组
+      <select class="field" id="nl-group">
+        ${groups.map((group) => `<option value="${esc(group)}"${group === current.group ? ' selected' : ''}>${esc(group)}</option>`).join('')}
+        <option value="__new__">＋ 新建分组…</option>
+      </select>
+    </label>
+    <label id="nl-new-row" hidden>新分组名称<input class="field" id="nl-new" placeholder="例如：生产环境" /></label>
+    <label class="check-row"><input type="checkbox" id="nl-fav"${current.favorite ? ' checked' : ''} /> 收藏</label>
+  `, [
+    { label: '取消', action: closeModal },
+    {
+      label: isNew ? '创建' : '保存', variant: 'primary', action: () => {
+        const name = el('nl-name').value.trim();
+        const host = normalizeLinkHost(el('nl-host').value);
+        if (!name) return toast('请填写名称', 'error');
+        if (!host) return toast('请填写 Broker 地址', 'error');
+        const groupPick = el('nl-group').value;
+        const group = groupPick === '__new__' ? el('nl-new').value.trim() : groupPick;
+        if (!group) return toast('请填写分组名称', 'error');
+        registerLinkGroup(group);
+        if (isNew) {
+          state.links.push({
+            id: newLinkId(), name, host, url: el('nl-url').value.trim(),
+            favorite: el('nl-fav').checked, group, createdAt: Date.now(),
+          });
+        } else {
+          Object.assign(link, {
+            name, host, url: el('nl-url').value.trim(),
+            favorite: el('nl-fav').checked, group,
+          });
+        }
+        persistLinks();
+        mergeLinkConnections();
+        renderLinks();
+        closeModal();
+        toast(isNew ? '链接已创建' : '链接已保存');
+      },
+    },
+  ]);
+  const picker = el('nl-group');
+  const toggleNew = () => { el('nl-new-row').hidden = picker.value !== '__new__'; };
+  picker.addEventListener('change', toggleNew);
+  toggleNew();
+}
+
+function deleteLinkModal(link) {
+  openModal('删除链接', `<div>确认删除 <strong>${esc(link.name)}</strong>（${esc(link.host)}）？</div>
+    <div class="hint">只删除这条链接，不会影响 Kafka 集群，也不影响收藏的 Topic。</div>`, [
+    { label: '取消', action: closeModal },
+    {
+      label: '删除', variant: 'danger', action: () => {
+        state.links = state.links.filter((item) => item.id !== link.id);
+        if (state.activeId === linkConnId(link)) state.activeId = (state.dbxConnections[0] || {}).id || null;
+        state.clusters.delete(linkConnId(link));
+        persistLinks();
+        mergeLinkConnections();
+        renderLinks();
+        renderFavorites();
+        renderTree();
+        closeModal();
+        toast('链接已删除');
+      },
+    },
+  ]);
+}
+
+function importLinksModal() {
+  const groups = allLinkGroups();
+  openModal('导入链接', `
+    <label>格式
+      <select class="field" id="imp-format">
+        <option value="auto">自动识别（按内容判断）</option>
+        <option value="kafka-manager">kafka-manager（JSON）</option>
+        <option value="kafka-offset">kafka offset（XML）</option>
+      </select>
+    </label>
+    <label>导入到分组
+      <select class="field" id="imp-group">
+        ${groups.map((group) => `<option value="${esc(group)}">${esc(group)}</option>`).join('')}
+        <option value="__new__">＋ 新建分组…</option>
+      </select>
+    </label>
+    <label id="imp-new-row" hidden>新分组名称<input class="field" id="imp-new" placeholder="例如：生产环境" /></label>
+    <label>选择文件<input class="field" id="imp-file" type="file" accept=".json,.xml,.txt,application/json,text/xml" /></label>
+    <label>或粘贴内容<textarea class="field" id="imp-text" placeholder="kafka-manager JSON 或 kafka offset XML"></textarea></label>
+    <div class="hint">导入的链接会全部放在所选分组下面；名称与地址都相同的条目会跳过。</div>
+  `, [
+    { label: '取消', action: closeModal },
+    {
+      label: '导入', variant: 'primary', action: async () => {
+        try {
+          const format = el('imp-format').value;
+          const pick = el('imp-group').value;
+          const group = pick === '__new__' ? el('imp-new').value.trim() : pick;
+          if (!group) return toast('请填写分组名称', 'error');
+          let text = el('imp-text').value;
+          const file = el('imp-file').files && el('imp-file').files[0];
+          if (file) text = await file.text();
+          if (!String(text || '').trim()) return toast('请选择文件或粘贴内容', 'error');
+          const parsed = parseLinkImport(text, format);
+          if (!parsed.links.length) return toast('没有解析到链接，检查格式是否正确', 'error');
+          const result = addImportedLinks(parsed.links, group);
+          closeModal();
+          toast(`已导入 ${result.added} 条到「${group}」${result.skipped ? `，跳过 ${result.skipped} 条重复` : ''}`);
+        } catch (error) {
+          toast(error.message || '导入失败', 'error');
+        }
+      },
+    },
+  ]);
+  const picker = el('imp-group');
+  const toggleNew = () => { el('imp-new-row').hidden = picker.value !== '__new__'; };
+  picker.addEventListener('change', toggleNew);
+}
+
+function exportContent(format, scope) {
+  return buildLinkExport(format, scope === 'fav');
+}
+
+function exportFileName(format) {
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  return format === 'kafka-offset'
+    ? `kafka-offset-links-${stamp}.xml`
+    : `kafka-manager-links-${stamp}.json`;
+}
+
+function exportLinksModal() {
+  const favorites = state.links.filter((item) => item.favorite).length;
+  openModal('导出链接', `
+    <label>格式
+      <select class="field" id="exp-format">
+        <option value="kafka-manager">kafka-manager（JSON，含名称 / URL / 主机 / 收藏 / 分组）</option>
+        <option value="kafka-offset">kafka offset（XML）</option>
+      </select>
+    </label>
+    <label>范围
+      <select class="field" id="exp-scope">
+        <option value="all">全部（${state.links.length} 条）</option>
+        <option value="fav">仅收藏（${favorites} 条）</option>
+      </select>
+    </label>
+    <div class="hint">文件名按格式与日期生成。若浏览器拦截下载，点「复制内容」直接拷走。</div>
+  `, [
+    { label: '取消', action: closeModal },
+    {
+      label: '复制内容', action: async () => {
+        const content = exportContent(el('exp-format').value, el('exp-scope').value);
+        try {
+          await dbx.copy(content);
+          toast('已复制到剪贴板');
+        } catch (error) {
+          toast('复制失败', 'error');
+        }
+      },
+    },
+    {
+      label: '导出', variant: 'primary', action: () => {
+        const format = el('exp-format').value;
+        const scope = el('exp-scope').value;
+        const content = exportContent(format, scope);
+        const filename = exportFileName(format);
+        const ok = downloadText(filename, content, format === 'kafka-offset' ? 'application/xml' : 'application/json');
+        closeModal();
+        toast(ok ? `已导出 ${filename}` : '浏览器拦截了下载，请用「复制内容」', ok ? undefined : 'error');
+      },
+    },
+  ]);
+}
+
 /* ------------------------------------------------------------------ events */
 
 document.addEventListener('click', async (event) => {
@@ -1239,6 +1763,50 @@ document.addEventListener('click', async (event) => {
   const action = target.dataset.action;
 
   switch (action) {
+    case 'toggle-links':
+      state.linkCollapsed = !state.linkCollapsed;
+      renderLinks();
+      break;
+    case 'open-connection':
+      await switchCluster(target.dataset.id);
+      break;
+    case 'open-link': {
+      const link = linkById(target.dataset.id);
+      if (link) await switchCluster(linkConnId(link));
+      break;
+    }
+    case 'toggle-link-fav': {
+      event.stopPropagation();
+      const link = linkById(target.dataset.id);
+      if (!link) return;
+      link.favorite = !link.favorite;
+      persistLinks();
+      renderLinks();
+      toast(link.favorite ? '已收藏' : '已取消收藏');
+      break;
+    }
+    case 'toggle-link-group': {
+      const group = target.dataset.group;
+      if (state.linkGroupsCollapsed.has(group)) state.linkGroupsCollapsed.delete(group);
+      else state.linkGroupsCollapsed.add(group);
+      renderLinks();
+      break;
+    }
+    case 'delete-link': {
+      event.stopPropagation();
+      const link = linkById(target.dataset.id);
+      if (link) deleteLinkModal(link);
+      break;
+    }
+    case 'new-link':
+      await openLinkModal(null);
+      break;
+    case 'import-links':
+      importLinksModal();
+      break;
+    case 'export-links':
+      exportLinksModal();
+      break;
     case 'toggle-favorite': {
       event.stopPropagation();
       const topic = target.dataset.topic || state.view.topic;
@@ -1399,6 +1967,8 @@ el('btn-reload').addEventListener('click', async () => {
 
 (async function boot() {
   await dbx.ready;
+  el('btn-import-links').innerHTML = icon('import', 13);
+  el('btn-export-links').innerHTML = icon('export', 13);
   const theme = dbx.theme || {};
   document.documentElement.dataset.appearance = theme.appearance || 'light';
   window.addEventListener('dbx-plugin-env', (event) => {
@@ -1427,6 +1997,15 @@ el('btn-reload').addEventListener('click', async () => {
     }).catch(() => {});
   }
 
+  // Links are independent of the DBX connection and are painted from the same
+  // local cache, so a workbench opened without a connection still lists them.
+  const cachedLinks = lsGet('km:links');
+  if (cachedLinks && cachedLinks.v === LINK_SCHEMA && Array.isArray(cachedLinks.links)) {
+    state.links = cachedLinks.links;
+    state.linkGroups = Array.isArray(cachedLinks.groups) ? cachedLinks.groups : [];
+    mergeLinkConnections();
+  }
+
   // Paint straight from the local cache: switching DBX tabs rebuilds the
   // workbench, and waiting for storage + connections + topics before showing
   // anything was what made switching feel stuck.
@@ -1442,13 +2021,21 @@ el('btn-reload').addEventListener('click', async () => {
       entry.loaded = true;
     }
     renderFavorites();
+    renderLinks();
     renderTree();
     renderTopicsView(cachedId);
+  } else {
+    renderLinks();
   }
 
   loadFavorites().then(() => {
     renderFavorites();
     renderTree();
+  });
+
+  loadLinks().then(() => {
+    mergeLinkConnections();
+    renderLinks();
   });
 
   if (dbx.onContext) {
@@ -1458,8 +2045,8 @@ el('btn-reload').addEventListener('click', async () => {
       // A context update can name a connection that the list API never
       // returned, so register it instead of ignoring the switch.
       state.activeId = id;
-      if (!state.connections.some((conn) => conn.id === id)) {
-        state.connections.push({
+      if (!state.dbxConnections.some((conn) => conn.id === id)) {
+        state.dbxConnections.push({
           id,
           name: context.connectionName || context.name || id,
           host: context.host || '',
@@ -1467,7 +2054,9 @@ el('btn-reload').addEventListener('click', async () => {
           type: 'kafka',
           config: context.config || {},
         });
+        mergeLinkConnections();
       }
+      renderLinks();
       await loadTopics(id);
       renderTopicsView(id);
       renderTree();
@@ -1475,7 +2064,14 @@ el('btn-reload').addEventListener('click', async () => {
   }
 
   await loadConnections();
+  renderLinks();
   renderTree();
+
+  // A workbench can be opened without a DBX connection when the user only has
+  // imported links, so fall back to the first entry of the merged list.
+  if (!state.activeId && state.connections.length) {
+    state.activeId = state.connections[0].id;
+  }
 
   if (state.activeId) {
     // Force: whatever was painted above came from the local cache.
@@ -1483,6 +2079,6 @@ el('btn-reload').addEventListener('click', async () => {
     renderTopicsView(state.activeId);
     renderTree();
   } else {
-    el('view-root').innerHTML = '<div class="empty"><strong>还没有 Kafka 连接</strong><span>先在 DBX 里新建一个 Kafka（Kafka Manager）连接</span></div>';
+    el('view-root').innerHTML = '<div class="empty"><strong>还没有 Kafka 连接</strong><span>在 DBX 里新建一个 Kafka 连接，或用左上角的 ⭳ 导入链接</span></div>';
   }
 })();
