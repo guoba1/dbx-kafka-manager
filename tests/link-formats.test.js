@@ -122,6 +122,8 @@ function check(label, condition, detail) {
   check("group rendered in sidebar", groupHead);
   const rows = window.document.querySelectorAll('[data-action="open-link"]');
   check("rows rendered", rows.length === 2, rows.length);
+  check("dbx connections are not listed", ![...window.document.querySelectorAll(".link-group-head .label")]
+    .some((node) => node.textContent === "DBX 连接"));
 
   // ---- export -------------------------------------------------------------
   const exported = JSON.parse(window.buildLinkExport("kafka-manager", false));
@@ -182,6 +184,9 @@ function check(label, condition, detail) {
   check("preset: normal workbench", window.importPresetFromContribution("com.guoba.kafka-manager.workbench") === null);
   check("export preset: kafka-manager", window.exportPresetFromContribution("com.guoba.kafka-manager.export.manager") === "kafka-manager");
   check("export preset: kafka-offset", window.exportPresetFromContribution("com.guoba.kafka-manager.export.offset") === "kafka-offset");
+  // The host may hand over the menu id instead of the workbench id.
+  check("preset: menu id import-manager", window.importPresetFromContribution("com.guoba.kafka-manager.menu.import-manager") === "kafka-manager");
+  check("preset: menu id export-offset", window.exportPresetFromContribution("com.guoba.kafka-manager.menu.export-offset") === "kafka-offset");
 
   // Launching the import workbench directly must open the dialog on its format.
   const tplOffset = template.replace(
@@ -205,6 +210,19 @@ function check(label, condition, detail) {
   check("export menu opens export dialog", !!exportFormat);
   check("export menu preselects its format", exportFormat && exportFormat.value === "kafka-offset", exportFormat && exportFormat.value);
   domExport.window.close();
+
+  // When the host only exposes the tab title (menu label), the intent still
+  // has to resolve - otherwise the menu items look dead.
+  const tplTitle = template.replace(
+    'contributionId: "com.guoba.kafka-manager.workbench"',
+    'contributionId: "com.guoba.kafka-manager.workbench", workbench: { getTitle: async () => "导出 kafka offset" }',
+  );
+  const domTitle = new JSDOM(tplTitle, { runScripts: "dangerously", virtualConsole, pretendToBeVisual: true, url: "http://localhost/" });
+  await wait(700);
+  const titleFormat = domTitle.window.document.getElementById("exp-format");
+  check("title fallback opens export dialog", !!titleFormat);
+  check("title fallback picks the format", titleFormat && titleFormat.value === "kafka-offset", titleFormat && titleFormat.value);
+  domTitle.window.close();
 
   console.log(failures ? `\n${failures} check(s) failed` : "\nall checks passed");
   window.close();

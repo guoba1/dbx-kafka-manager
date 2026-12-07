@@ -1483,6 +1483,40 @@ function buildLinkExport(format, scope) {
   }, null, 2)}\n`;
 }
 
+async function saveTextFile(filename, content, mime, description) {
+  // The desktop host opens a native save dialog (directory + filename) and
+  // returns the chosen path; this is the preferred path inside DBX.
+  if (typeof dbx.saveFile === 'function') {
+    try {
+      const bytes = new TextEncoder().encode(content);
+      const saved = await dbx.saveFile({ fileName: filename, contentType: mime }, bytes);
+      if (saved === null) return 'cancelled';
+      if (saved && saved.path) return 'saved';
+    } catch (error) {
+      /* fall through to the browser paths */
+    }
+  }
+  // Chromium's save picker gives the user a directory and a filename. It is not
+  // available in every sandboxed frame, so fall back to a download link and let
+  // the export dialog offer "复制内容" as the last resort.
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const extension = filename.slice(filename.lastIndexOf('.'));
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description, accept: { [mime]: [extension] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return 'saved';
+    } catch (error) {
+      if (error && error.name === 'AbortError') return 'cancelled';
+    }
+  }
+  return downloadText(filename, content, mime) ? 'downloaded' : 'copied';
+}
+
 function downloadText(filename, content, mime) {
   try {
     const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -1586,19 +1620,6 @@ function renderLinks() {
   list.hidden = false;
 
   const parts = [];
-  const conns = state.dbxConnections || [];
-  if (conns.length) {
-    parts.push(`<div class="link-group">
-      <div class="link-group-head"><span class="label">DBX 连接</span><span class="count">${conns.length}</span></div>
-      <div class="link-rows">${conns.map((conn) => `
-        <div class="link-row${state.activeId === conn.id ? ' is-active' : ''}" data-action="open-connection" data-id="${esc(conn.id)}" title="${esc(conn.host || conn.name)}">
-          <span class="star is-empty"></span>
-          <span class="name">${esc(conn.name)}</span>
-          <span class="host">${esc(conn.host || '')}</span>
-        </div>`).join('')}</div>
-    </div>`);
-  }
-
   if (!state.links.length) {
     parts.push('<div class="link-empty">还没有链接。右键任意 Kafka 连接 →「导入 kafka-manager / 导入 kafka offset」，或点下方新建。</div>');
   } else {
@@ -1717,18 +1738,45 @@ function deleteLinkModal(link) {
 // The connection context menu opens one of two extra workbench ids (the host
 // cannot pass arguments, only the workbench reference), so the id decides which
 // import format the dialog starts on.
+// Match on the words rather than an exact suffix: depending on how the host
+// launches the frame, contributionId can be either the workbench id
+// (...import.offset) or the menu id (...menu.import-offset).
+function linkIntentFromText(text) {
+  const value = String(text || '').toLowerCase();
+  const isImport = value.includes('import') || value.includes('导入');
+  const isExport = value.includes('export') || value.includes('导出');
+  if (!isImport && !isExport) return null;
+  const format = value.includes('offset') ? 'kafka-offset'
+    : (value.includes('manager') ? 'kafka-manager' : null);
+  if (!format) return null;
+  return { direction: isImport ? 'import' : 'export', format };
+}
+
+function linkIntentFromContribution(contributionId) {
+  return linkIntentFromText(contributionId);
+}
+
+// The host sets the tab title to the menu label ("导出 kafka offset"), so the
+// title is a second signal when the contribution id does not carry the intent.
+async function detectLinkIntent() {
+  const direct = linkIntentFromContribution(dbx.contributionId);
+  if (direct) return direct;
+  try {
+    const title = dbx.workbench && dbx.workbench.getTitle ? await dbx.workbench.getTitle() : '';
+    return linkIntentFromText(title);
+  } catch (error) {
+    return null;
+  }
+}
+
 function importPresetFromContribution(contributionId) {
-  const id = String(contributionId || '');
-  if (id.endsWith('.import.manager')) return 'kafka-manager';
-  if (id.endsWith('.import.offset')) return 'kafka-offset';
-  return null;
+  const intent = linkIntentFromContribution(contributionId);
+  return intent && intent.direction === 'import' ? intent.format : null;
 }
 
 function exportPresetFromContribution(contributionId) {
-  const id = String(contributionId || '');
-  if (id.endsWith('.export.manager')) return 'kafka-manager';
-  if (id.endsWith('.export.offset')) return 'kafka-offset';
-  return null;
+  const intent = linkIntentFromContribution(contributionId);
+  return intent && intent.direction === 'export' ? intent.format : null;
 }
 
 function importLinksModal(preset, presetGroup) {
@@ -1842,14 +1890,19 @@ function exportLinksModal(presetGroup, presetFormat) {
       },
     },
     {
-      label: '导出', variant: 'primary', action: () => {
+      label: '导出…', variant: 'primary', action: async () => {
         const format = el('exp-format').value;
         const scope = el('exp-scope').value;
         const content = exportContent(format, scope);
         const filename = exportFileName(format, scope);
-        const ok = downloadText(filename, content, format === 'kafka-offset' ? 'application/xml' : 'application/json');
+        const mime = format === 'kafka-offset' ? 'application/xml' : 'application/json';
+        const description = format === 'kafka-offset' ? 'kafka offset XML' : 'kafka-manager JSON';
+        const result = await saveTextFile(filename, content, mime, description);
+        if (result === 'cancelled') return;
         closeModal();
-        toast(ok ? `已导出 ${filename}` : '浏览器拦截了下载，请用「复制内容」', ok ? undefined : 'error');
+        if (result === 'saved') toast(`已保存 ${filename}`);
+        else if (result === 'downloaded') toast(`已开始下载 ${filename}`);
+        else toast('浏览器拦截了保存，请用「复制内容」', 'error');
       },
     },
   ]);
@@ -2133,14 +2186,13 @@ el('btn-reload').addEventListener('click', async () => {
 
   // Opening the workbench from the connection context menu means "start an
   // import"; paint the shelf first so the dialog has context behind it.
-  const importPreset = importPresetFromContribution(dbx.contributionId);
-  if (importPreset) {
-    setTimeout(() => importLinksModal(importPreset), 150);
-  }
-  const exportPreset = exportPresetFromContribution(dbx.contributionId);
-  if (exportPreset) {
-    setTimeout(() => exportLinksModal(null, exportPreset), 150);
-  }
+  detectLinkIntent().then((intent) => {
+    if (!intent) return;
+    setTimeout(() => {
+      if (intent.direction === 'import') importLinksModal(intent.format);
+      else exportLinksModal(null, intent.format);
+    }, 150);
+  });
 
   if (dbx.onContext) {
     dbx.onContext(async (context) => {
